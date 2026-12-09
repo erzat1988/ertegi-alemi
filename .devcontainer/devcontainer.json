@@ -1,0 +1,19 @@
+{
+  "name": "Ертегі әлемі",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm ci && cp -n .env.example .env || true",
+  "postAttachCommand": {
+    "server": "npm start"
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Ертегі әлемі", "onAutoForward": "openBrowser" }
+  },
+  "secrets": {
+    "OPENAI_API_KEY": { "description": "OpenAI API кілті (міндетті емес: жоқ болса, сайт демо режимде істейді)" },
+    "ADMIN_TOKEN": { "description": "Редактор беті /admin.html үшін құпия кілт" }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["dbaeumer.vscode-eslint"] }
+  }
+}

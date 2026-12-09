@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Аспанда ұшқан қарлығаш, төменде айдаһар мен киіз үй">
+  <defs>
+    <filter id="c" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="2.2" flood-color="#1f3a5f" flood-opacity=".2"/></filter>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ee"/><stop offset="1" stop-color="#eaf6f2"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#g)"/>
+  <circle cx="262" cy="44" r="20" fill="#f7c29b" filter="url(#c)"/>
+  <path d="M30 52 q6 -12 18 -7 q6 -10 18 -3 q12 0 11 11 h-47z" fill="#fff" filter="url(#c)"/>
+  <!-- төбелер -->
+  <path d="M0 150 Q80 100 170 136 Q240 108 320 140 V200 H0Z" fill="#a8d9b0" filter="url(#c)"/>
+  <!-- айдаһар -->
+  <g filter="url(#c)">
+    <path d="M-4 190 Q20 150 58 168 Q92 184 112 158 Q128 138 150 150 Q138 156 136 166 Q120 196 74 188 Q40 182 20 196Z" fill="#5f9e7d"/>
+    <path d="M150 150 q12 -4 16 6 q-6 6 -16 4z" fill="#5f9e7d"/>
+    <circle cx="156" cy="154" r="2" fill="#12233b"/>
+    <path d="M40 176 l6 -9 l4 8 M64 180 l6 -10 l4 9 M92 172 l6 -10 l4 9" fill="none" stroke="#f2b84b" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <!-- киіз үй -->
+  <g filter="url(#c)">
+    <path d="M226 166 v-18 q26 -30 52 0 v18z" fill="#fffaf0"/>
+    <rect x="226" y="146" width="52" height="6" fill="#f4a582"/>
+    <path d="M244 166 v-13 h16 v13z" fill="#e07a5f"/>
+  </g>
+  <!-- маса -->
+  <g transform="translate(196 92)">
+    <ellipse cx="0" cy="0" rx="4" ry="2" fill="#1f3a5f"/>
+    <path d="M-1 -1 q-4 -7 -8 -4 M1 -1 q2 -8 7 -5" fill="none" stroke="#1f3a5f" stroke-width="1"/>
+  </g>
+  <!-- қарлығаш -->
+  <g filter="url(#c)" transform="translate(92 46) scale(1.25)">
+    <path d="M10 34 L-14 56 L4 40 L-10 66 L20 42 Z" fill="#1f3a5f"/>
+    <path d="M6 34 Q40 6 84 22 Q54 44 22 46Z" fill="#24466f"/>
+    <path d="M30 32 Q48 2 74 -2 Q66 18 46 32Z" fill="#3a6797"/>
+    <circle cx="80" cy="24" r="10" fill="#24466f"/>
+    <path d="M76 30 q6 5 12 0 q-2 -4 -6 -4z" fill="#f4a582"/>
+    <path d="M89 22 l9 3 l-9 3z" fill="#f2b84b"/>
+    <path d="M24 44 q18 6 44 -10 q-12 14 -32 16z" fill="#fffaf0"/>
+  </g>
+  <circle cx="196" cy="72" r="2.6" fill="#fff"/>
+  <circle cx="196.6" cy="72.3" r="1.5" fill="#12233b"/>
+</svg>

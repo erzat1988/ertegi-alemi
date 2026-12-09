@@ -1,0 +1,53 @@
+name: Тесттер
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Playwright орнату
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Сайттың толық сценарийі (демо режим)
+        env:
+          ADMIN_TOKEN: admin-test-token-123
+          DB_FILE: ${{ runner.temp }}/site.db
+        run: |
+          npm start > server.log 2>&1 &
+          npx --yes wait-on@8 http://localhost:3000/api/config
+          npm test
+          cat server.log
+
+      - name: ЖИ режимі және 100 ертегі (OpenAI-ға ұқсас mock)
+        env:
+          OPENAI_API_KEY: sk-test-123
+          OPENAI_BASE_URL: http://localhost:4010/v1
+          DB_FILE: ${{ runner.temp }}/ai.db
+          PORT: 3300
+        run: |
+          node tests/mock-openai.js &
+          npx --yes wait-on@8 tcp:4010
+          npm run generate -- --concurrency 6
+          node -e "new (require('node:sqlite').DatabaseSync)(process.env.DB_FILE).exec(\"update stories set status='published'\")"
+          npm start > server-ai.log 2>&1 &
+          npx --yes wait-on@8 http://localhost:3300/api/config
+          node tests/e2e-ai.js
+          cat server-ai.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: docs/screenshots/

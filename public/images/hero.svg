@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Ашық кітаптың беттерінен тау, орман және киіз үйлі ауыл көтеріліп шыққан">
+  <defs>
+    <filter id="cut" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.4" flood-color="#1f3a5f" flood-opacity=".2"/>
+    </filter>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9eff5"/>
+      <stop offset="1" stop-color="#f3f9f4"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#f1e8d6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- аспан шеңбері -->
+  <ellipse cx="200" cy="150" rx="178" ry="132" fill="url(#sky)"/>
+  <circle cx="300" cy="72" r="24" fill="#f7c29b" filter="url(#cut)"/>
+  <circle cx="300" cy="72" r="15" fill="#fad6b8"/>
+
+  <!-- бұлттар -->
+  <g fill="#ffffff" filter="url(#cut)">
+    <path d="M70 78 q6 -14 20 -9 q6 -12 20 -5 q14 -2 14 12 h-54 q-6 0 0 2z"/>
+    <path d="M218 46 q5 -11 16 -7 q6 -10 17 -3 q11 0 10 10 h-43z"/>
+  </g>
+
+  <!-- қарлығаш -->
+  <path d="M150 64 q10 -9 22 -4 q8 -8 18 -6 q-9 3 -13 10 l12 6 l-14 -1 l-6 9 l-1 -10 q-9 1 -18 -4z" fill="#1f3a5f"/>
+  <path d="M128 92 q6 -5 13 -2 q5 -5 11 -4 q-6 2 -8 6 l7 4 l-8 -1 l-4 5 v-6 q-6 0 -11 -2z" fill="#1f3a5f" opacity=".75"/>
+
+  <!-- алыс таулар -->
+  <g filter="url(#cut)">
+    <path d="M40 210 L108 104 L150 152 L204 66 L252 140 L290 106 L362 210 Z" fill="#a9d2e2"/>
+    <path d="M204 66 L188 92 L198 88 L206 96 L216 89 L223 94 Z" fill="#ffffff"/>
+    <path d="M108 104 L97 121 L106 117 L113 123 L120 118 Z" fill="#ffffff"/>
+    <path d="M290 106 L281 120 L289 117 L295 122 L301 118 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- орта таулар -->
+  <path d="M30 222 L92 150 L130 186 L170 140 L214 196 L250 164 L300 204 L330 178 L372 222 Z" fill="#7fbfd3" filter="url(#cut)"/>
+
+  <!-- жасыл белес -->
+  <path d="M22 236 Q90 176 172 206 Q240 170 300 196 Q346 190 380 236 Z" fill="#a8d9b0" filter="url(#cut)"/>
+
+  <!-- орман (сол жақ) -->
+  <g filter="url(#cut)">
+    <path d="M62 222 l14 -40 l14 40z" fill="#4f9474"/>
+    <path d="M84 224 l17 -52 l17 52z" fill="#5fa783"/>
+    <path d="M110 222 l13 -36 l13 36z" fill="#4f9474"/>
+    <path d="M128 226 l16 -46 l16 46z" fill="#6cb58f"/>
+    <path d="M44 228 l12 -30 l12 30z" fill="#6cb58f"/>
+    <rect x="99" y="222" width="4" height="8" fill="#8a6a4f"/>
+    <rect x="142" y="224" width="4" height="7" fill="#8a6a4f"/>
+  </g>
+
+  <!-- бәйтерек -->
+  <g filter="url(#cut)">
+    <rect x="176" y="168" width="7" height="50" rx="3" fill="#8a6a4f"/>
+    <circle cx="179" cy="160" r="20" fill="#7cc296"/>
+    <circle cx="166" cy="172" r="12" fill="#6cb58f"/>
+    <circle cx="193" cy="171" r="12" fill="#8fd0a6"/>
+    <circle cx="180" cy="146" r="7" fill="#f2b84b"/>
+  </g>
+
+  <!-- ауыл: киіз үйлер -->
+  <g filter="url(#cut)">
+    <path d="M224 222 v-14 q20 -24 40 0 v14z" fill="#fffaf0"/>
+    <rect x="224" y="206" width="40" height="5" fill="#f4a582"/>
+    <path d="M238 222 v-10 h12 v10z" fill="#e07a5f"/>
+    <circle cx="244" cy="188" r="2.4" fill="#1f3a5f"/>
+
+    <path d="M272 226 v-12 q17 -20 34 0 v12z" fill="#fffaf0"/>
+    <rect x="272" y="212" width="34" height="4" fill="#7cc4d8"/>
+    <path d="M284 226 v-8 h10 v8z" fill="#e07a5f"/>
+
+    <path d="M310 230 v-10 q13 -16 26 0 v10z" fill="#fffaf0"/>
+    <rect x="310" y="218" width="26" height="4" fill="#9fd3a8"/>
+  </g>
+  <!-- түтін -->
+  <path d="M244 186 q-6 -8 0 -14 q6 -6 0 -14" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+
+  <!-- ашық кітап -->
+  <g filter="url(#cut)">
+    <path d="M14 240 Q110 222 200 246 Q290 222 386 240 L386 272 Q290 254 200 280 Q110 254 14 272 Z" fill="#1f3a5f"/>
+    <path d="M22 236 Q110 216 200 240 L200 272 Q110 248 22 266 Z" fill="url(#page)"/>
+    <path d="M378 236 Q290 216 200 240 L200 272 Q290 248 378 266 Z" fill="url(#page)"/>
+  </g>
+  <path d="M200 240 V272" stroke="#d8cbb2" stroke-width="2"/>
+  <g stroke="#e4d8c2" stroke-width="2" stroke-linecap="round" fill="none">
+    <path d="M44 250 Q110 236 182 254"/>
+    <path d="M44 258 Q110 244 170 260"/>
+    <path d="M356 250 Q290 236 218 254"/>
+    <path d="M356 258 Q290 244 230 260"/>
+  </g>
+  <!-- қошқар мүйіз өрнегі -->
+  <g fill="none" stroke="#f4a582" stroke-width="2.6" stroke-linecap="round">
+    <path d="M190 286 q-12 0 -12 -8 q0 -6 6 -6 q5 0 5 5"/>
+    <path d="M210 286 q12 0 12 -8 q0 -6 -6 -6 q-5 0 -5 5"/>
+    <path d="M190 286 h20"/>
+  </g>
+</svg>

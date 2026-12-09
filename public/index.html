@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf6ec">
+  <meta name="description" content="«Ертегі әлемі» — 7–11 жастағы балаларға арналған қазақша ертегі оқу қосымшасы">
+  <title>Ертегі әлемі</title>
+  <link rel="icon" href="/images/swallow.svg" type="image/svg+xml">
+  <link rel="preload" href="/images/hero.svg" as="image">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#app">Негізгі бөлімге өту</a>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#/" aria-label="Ертегі әлемі — басты бет">
+      <img src="/images/swallow.svg" alt="" width="40" height="34">
+      <span>Ертегі әлемі</span>
+    </a>
+    <span class="top-right">
+      <span class="demo-badge" id="demoBadge" hidden>Демо</span>
+      <a class="whoami" id="whoami" href="#/my" hidden></a>
+    </span>
+  </header>
+
+  <main id="app" class="app" tabindex="-1" aria-live="polite">
+    <div class="boot">
+      <img src="/images/swallow.svg" alt="" width="90" height="75" class="boot-bird">
+      <p>Кітап ашылып жатыр…</p>
+    </div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Негізгі мәзір">
+    <a href="#/" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>
+      <span>Ертегілер</span>
+    </a>
+    <a href="#/rating" data-tab="rating">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
+      <span>Рейтинг</span>
+    </a>
+    <a href="#/achievements" data-tab="achievements">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg>
+      <span>Жетістік</span>
+    </a>
+    <a href="#/my" data-tab="my">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      <span>Оқуым</span>
+    </a>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

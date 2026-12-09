@@ -1,0 +1,16 @@
+# Render.com: «New → Blueprint» арқылы осы репозиторийден іске қосу
+services:
+  - type: web
+    name: ertegi-alemi
+    runtime: docker
+    plan: starter            # деректер қорына диск керек, сондықтан тегін жоспар жарамайды
+    healthCheckPath: /api/config
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false          # Render панелінде қолмен енгізіледі
+      - key: ADMIN_TOKEN
+        generateValue: true

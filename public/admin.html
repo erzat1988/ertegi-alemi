@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ертегі әлемі — редактор</title>
+  <link rel="icon" href="/images/swallow.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="no-tabbar admin">
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/images/swallow.svg" alt="" width="40" height="34"><span>Редактор</span></a>
+    <span class="top-right"><button class="btn btn-ghost btn-sm" id="logout" hidden>Шығу</button></span>
+  </header>
+  <main class="app admin-main" id="admin">
+    <form class="q-card login" id="tokenForm">
+      <h1>Редактор беті</h1>
+      <p class="muted">Серверде <code>.env</code> ішіндегі <code>ADMIN_TOKEN</code> мәнін жазыңыз.</p>
+      <label class="field-label" for="token">Әкімші кілті</label>
+      <input class="input" id="token" type="password" autocomplete="off" required>
+      <p class="notice error" id="tokenErr" hidden></p>
+      <button class="btn btn-green btn-block" style="margin-top:12px">Кіру</button>
+    </form>
+  </main>
+  <script src="/admin.js" defer></script>
+</body>
+</html>
