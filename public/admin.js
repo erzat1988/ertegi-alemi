@@ -1,4 +1,4 @@
-/* Редактор беті: ЖИ жазған ертегілерді оқып, түзетіп, жариялау. */
+/* Әкімші беті: шолу, балалар, ертегілерді түзету және жариялау. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -34,15 +34,149 @@
   };
   $('logout').onclick = () => { sessionStorage.removeItem('ertegi-admin'); location.reload(); };
 
+  let tab = 'overview';
+  const fmtDate = (t) => t ? new Date(t).toLocaleString('kk-KZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const ago = (t) => {
+    if (!t) return '—';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 2) return 'қазір';
+    if (m < 60) return `${m} мин бұрын`;
+    if (m < 1440) return `${Math.round(m / 60)} сағ бұрын`;
+    return `${Math.round(m / 1440)} күн бұрын`;
+  };
+
   async function load() {
     catalog = await api('/api/admin/catalog');
     $('logout').hidden = false;
+    $('tabs').hidden = false;
+    showTab(tab);
+  }
+
+  function showTab(t) {
+    tab = t;
+    document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'));
+    if (t === 'overview') return renderOverview().catch(fail);
+    if (t === 'users') return renderUsers().catch(fail);
     renderList();
+  }
+  function fail(e) { root.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; }
+  document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+
+  function attemptsTable(list, withName) {
+    if (!list.length) return '<p class="muted">Әзірге нәтиже жоқ.</p>';
+    return `<div class="att-list">${list.map((a) => `
+      <article class="att">
+        <div class="att-head">
+          ${withName ? `<button class="link-btn" data-user="${a.userId}">${esc(a.nickname)}</button> · ` : ''}<b>${esc(a.title)}</b>
+          <span class="att-pts">${a.points ?? '—'}${a.complete ? ' / 100' : ' ұпай'}</span>
+        </div>
+        <small class="muted">${fmtDate(a.at)} · тест ${a.test ?? '—'}/45 · ауызша ${a.oral == null ? 'бағаланбаған' : `${a.oral}/40`} · оқу ${a.reading ?? '—'}/15</small>
+        ${a.answer ? `<p class="att-ans"><span class="badge ${a.method === 'voice' ? 'published' : 'draft'}">${a.method === 'voice' ? 'дауыспен' : 'жазып'}</span> «${esc(a.answer)}»</p>` : ''}
+        ${a.feedback ? `<p class="att-fb">ЖИ пікірі: ${esc(a.feedback)}</p>` : ''}
+      </article>`).join('')}</div>`;
+  }
+  function bindUserLinks() { root.querySelectorAll('[data-user]').forEach((b) => b.onclick = () => openUser(b.dataset.user)); }
+
+  async function renderOverview() {
+    const o = await api('/api/admin/overview');
+    const max = Math.max(1, ...o.days.map((d) => Math.max(d.finished, d.registered)));
+    root.innerHTML = `
+      <h1>Шолу</h1>
+      ${o.demo ? '<p class="notice">OPENAI_API_KEY орнатылмаған: сайт демо режимде.</p>' : ''}
+      <div class="stats stats-4">
+        <div class="stat"><b>${o.users}</b><span>Барлық бала</span></div>
+        <div class="stat"><b>${o.newWeek}</b><span>Осы аптада тіркелді</span></div>
+        <div class="stat"><b>${o.activeToday}</b><span>Бүгін кірді</span></div>
+        <div class="stat"><b>${o.activeWeek}</b><span>Аптада белсенді</span></div>
+        <div class="stat"><b>${o.finishedTotal}</b><span>Аяқталған ертегі</span></div>
+        <div class="stat"><b>${o.finishedWeek}</b><span>Осы аптада</span></div>
+        <div class="stat"><b>${o.avgPoints ?? '—'}</b><span>Орташа ұпай</span></div>
+        <div class="stat"><b>${o.oralVoice}/${o.oralTotal}</b><span>Дауыспен жауап</span></div>
+      </div>
+      <h2 class="section-title">Соңғы 14 күн</h2>
+      <div class="chart" role="img" aria-label="Күн сайынғы аяқталған ертегілер мен тіркелулер">
+        ${o.days.map((d) => `<div class="bar-col" title="${d.day}: ${d.finished} ертегі, ${d.registered} тіркелу">
+          <div class="bars"><span class="bar fin" style="height:${(d.finished / max) * 100}%"></span><span class="bar reg" style="height:${(d.registered / max) * 100}%"></span></div>
+          <small>${d.day.slice(0, 2)}</small></div>`).join('')}
+      </div>
+      <p class="legend"><span class="dot fin"></span> аяқталған ертегі <span class="dot reg"></span> жаңа бала</p>
+      <div class="two-col">
+        <section><h2 class="section-title">Ең көп оқылған</h2>
+          ${o.topStories.length ? `<ol class="mini">${o.topStories.map((s) => `<li><b>${esc(s.title)}</b><span>${s.done} бала · орт. ${s.avg}</span></li>`).join('')}</ol>` : '<p class="muted">Әзірге жоқ.</p>'}
+        </section>
+        <section><h2 class="section-title">Тесті қиын ертегілер</h2>
+          ${o.hardQuestions.length ? `<ol class="mini">${o.hardQuestions.map((s) => `<li><button class="link-btn" data-story="${esc(s.id)}">${esc(s.title)}</button><span>тест ${s.testPct}% · ${s.tries} рет</span></li>`).join('')}</ol>` : '<p class="muted">Кемінде 3 рет тапсырылған ертегі әлі жоқ.</p>'}
+        </section>
+      </div>
+      <h2 class="section-title">Соңғы нәтижелер</h2>
+      ${attemptsTable(o.recent, true)}`;
+    bindUserLinks();
+    root.querySelectorAll('[data-story]').forEach((b) => b.onclick = () => { tab = 'stories'; openStory(b.dataset.story); });
+  }
+
+  let uq = '', usort = 'recent', upage = 1;
+  async function renderUsers() {
+    const d = await api(`/api/admin/users?q=${encodeURIComponent(uq)}&sort=${usort}&page=${upage}`);
+    const SORT = { recent: 'Соңғы кірген', new: 'Жаңа тіркелген', points: 'Ұпай', stories: 'Ертегі саны' };
+    root.innerHTML = `
+      <h1>Балалар <small class="muted">(${d.total})</small></h1>
+      <div class="filters">${Object.entries(SORT).map(([k, v]) => `<button class="filter ${usort === k ? 'on' : ''}" data-s="${k}">${v}</button>`).join('')}</div>
+      <input class="input" id="uq" type="search" placeholder="Бүркеншік ат бойынша іздеу…" value="${esc(uq)}">
+      <div class="table-wrap"><table class="utable">
+        <thead><tr><th>Бала</th><th>Ұпай</th><th>Ертегі</th><th>Оқып жүр</th><th>Соңғы кіруі</th><th>Тіркелді</th></tr></thead>
+        <tbody>${d.rows.map((u) => `<tr>
+          <td><button class="link-btn" data-user="${u.id}">${esc(u.nickname)}</button></td>
+          <td>${u.points}</td><td>${u.done}</td><td>${u.reading}</td><td>${ago(u.lastActive)}</td><td>${fmtDate(u.createdAt).split(',')[0]}</td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">Ешкім табылмады.</td></tr>'}</tbody>
+      </table></div>
+      ${d.pages > 1 ? `<div class="row pager"><button class="btn btn-ghost btn-sm" id="prev" ${d.page <= 1 ? 'disabled' : ''}>← Алдыңғы</button><span>${d.page} / ${d.pages}</span><button class="btn btn-ghost btn-sm" id="next" ${d.page >= d.pages ? 'disabled' : ''}>Келесі →</button></div>` : ''}`;
+    root.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { usort = b.dataset.s; upage = 1; renderUsers().catch(fail); });
+    let timer;
+    $('uq').oninput = (e) => { clearTimeout(timer); timer = setTimeout(async () => { uq = e.target.value.trim(); upage = 1; await renderUsers().catch(fail); const i = $('uq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
+    if ($('prev')) $('prev').onclick = () => { upage--; renderUsers().catch(fail); };
+    if ($('next')) $('next').onclick = () => { upage++; renderUsers().catch(fail); };
+    bindUserLinks();
+  }
+
+  async function openUser(id) {
+    const u = await api(`/api/admin/users/${encodeURIComponent(id)}`).catch(fail);
+    if (!u) return;
+    const done = u.progress.filter((p) => p.completed);
+    const reading = u.progress.filter((p) => p.inProgress);
+    root.innerHTML = `
+      <button class="btn btn-ghost btn-sm" id="back">← Балалар</button>
+      <h1>${esc(u.nickname)}</h1>
+      <p class="muted">Тіркелді: ${fmtDate(u.createdAt)} · рейтингте ${u.rank ? `${u.rank}-орын` : 'әлі жоқ'}</p>
+      <div class="stats">
+        <div class="stat"><b>${done.reduce((a, p) => a + p.bestPoints, 0)}</b><span>Ұпай</span></div>
+        <div class="stat"><b>${done.length}</b><span>Аяқталған ертегі</span></div>
+        <div class="stat"><b>${reading.length}</b><span>Оқып жүр</span></div>
+      </div>
+      ${reading.length ? `<h2 class="section-title">Оқып жүрген ертегілері</h2><ol class="mini">${reading.map((p) => `<li><b>${esc(p.title)}</b><span>${p.page}/${p.totalPages} бет · ${ago(p.updatedAt)}</span></li>`).join('')}</ol>` : ''}
+      ${done.length ? `<h2 class="section-title">Ең жақсы нәтижелері</h2><ol class="mini">${done.map((p) => `<li><b>${esc(p.title)}</b><span>${p.bestPoints} ұпай · ${p.attempts} рет</span></li>`).join('')}</ol>` : ''}
+      <h2 class="section-title">Барлық әрекеттері мен ауызша жауаптары</h2>
+      ${attemptsTable(u.attempts, false)}
+      <div class="danger">
+        <h2 class="section-title">Тіркелгіні өшіру</h2>
+        <p class="muted">Баланың барлық деректері мен рейтингтегі орны біржола өшеді. Мысалы, орынсыз бүркеншік ат таңдалса.</p>
+        <button class="btn btn-ghost" id="del">Өшіру</button>
+        <p class="notice error" id="delMsg" hidden></p>
+      </div>`;
+    window.scrollTo(0, 0);
+    $('back').onclick = () => showTab('users');
+    let armed = false;
+    $('del').onclick = async () => {
+      if (!armed) { armed = true; $('del').textContent = 'Растау: біржола өшіру'; $('del').classList.add('btn-danger'); return; }
+      try { await api(`/api/admin/users/${encodeURIComponent(u.id)}`, { method: 'DELETE', json: {} }); showTab('users'); }
+      catch (e) { $('delMsg').textContent = e.message; $('delMsg').hidden = false; }
+    };
   }
 
   function renderList() {
     const c = catalog.counts;
     const items = catalog.items.filter((i) => (filter === 'all' || i.status === filter) && (!query || i.title.toLowerCase().includes(query) || i.id.includes(query)));
+    tab = 'stories';
+    document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === 'stories' ? 'page' : 'false'));
     root.innerHTML = `
       <h1>Ертегілер</h1>
       ${catalog.demo ? '<p class="notice">OPENAI_API_KEY орнатылмаған: ЖИ арқылы жазу өшірулі. Ертегілерді қолмен қосуға немесе түзетуге болады.</p>' : ''}

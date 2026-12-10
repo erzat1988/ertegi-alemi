@@ -22,3 +22,38 @@
 .opt input[type=radio] { width: 22px; height: 22px; accent-color: var(--green-deep); }
 .page-n { width: 90px; display: inline-block; margin-left: 8px; }
 @media (max-width: 560px) { .ed-top { grid-template-columns: 1fr; } }
+
+/* Әкімші: бөлімдер, шолу, балалар */
+.admin-tabs { display: flex; gap: 6px; max-width: 860px; margin: 0 auto; padding: 8px 16px 0; overflow-x: auto; }
+.admin-tabs[hidden] { display: none; }
+.admin-tabs button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.admin-tabs button[aria-current="page"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 560px) { .stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; height: 140px; align-items: end; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 10px 10px 4px; }
+.bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 2px; }
+.bar-col small { font-size: 11px; color: var(--ink-soft); }
+.bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.bar { width: 40%; min-height: 2px; border-radius: 3px 3px 0 0; }
+.bar.fin, .dot.fin { background: #2f6db0; }
+.bar.reg, .dot.reg { background: #e08a2e; }
+.legend { font-size: 13px; color: var(--ink-soft); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 8px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.mini { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.mini li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--card); border: 2px solid var(--line); border-radius: 12px; font-size: 14px; }
+.mini li span { color: var(--ink-soft); white-space: nowrap; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: #2f6db0; text-decoration: underline; cursor: pointer; text-align: left; min-height: 32px; }
+.att-list { display: grid; gap: 8px; }
+.att { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.att-head { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.att-pts { margin-left: auto; font-weight: 900; }
+.att-ans { margin: 6px 0 0; font-size: 15px; }
+.att-fb { margin: 4px 0 0; font-size: 13px; color: var(--ink-soft); }
+.table-wrap { overflow-x: auto; margin-top: 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); }
+.utable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.utable th, .utable td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.utable th { font-size: 12px; color: var(--ink-soft); }
+.pager { justify-content: center; align-items: center; gap: 12px; margin-top: 12px; }
+.danger { margin-top: 28px; padding-top: 8px; border-top: 2px dashed var(--line); }
+.btn-danger { background: #b3261e !important; color: #fff !important; border-color: #b3261e !important; }

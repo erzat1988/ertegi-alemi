@@ -19,6 +19,7 @@ const multer = require('multer');
 const { db } = require('./lib/db');
 const auth = require('./lib/auth');
 const repo = require('./lib/repo');
+const stats = require('./lib/admin-stats');
 const { config: ai, transcribe } = require('./lib/openai');
 const content = require('./lib/content');
 const { coverSvg } = require('./lib/cover');
@@ -295,6 +296,18 @@ function requireAdmin(req, res, next) {
   next();
 }
 app.use('/api/admin', auth.rateLimit('admin', 300, 600000), requireAdmin);
+
+app.get('/api/admin/overview', (req, res) => res.json({ ...stats.overview(), demo: DEMO }));
+app.get('/api/admin/users', (req, res) => res.json(stats.users({ q: req.query.q, sort: req.query.sort, page: req.query.page })));
+app.get('/api/admin/users/:id', (req, res) => {
+  const u = stats.user(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Табылмады' });
+  res.json(u);
+});
+app.delete('/api/admin/users/:id', (req, res) => {
+  if (!stats.deleteUser(req.params.id)) return res.status(404).json({ error: 'Табылмады' });
+  res.json({ ok: true });
+});
 
 app.get('/api/admin/catalog', (req, res) => {
   const items = repo.adminCatalog();
