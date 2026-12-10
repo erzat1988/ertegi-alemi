@@ -1,0 +1,627 @@
+// Ертегі ауылы: 3D көрініс (Three.js). Деректер мен батырмалар aul.js-те.
+import * as THREE from './vendor/three.module.min.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Үйлер екі шеңберде тұрады; гүлдер мен төбешіктер үйлердің орнына түспейді
+const RINGS = [9.5, 14.5];
+const nearRing = (r) => RINGS.some((R) => Math.abs(r - R) < 1.9);
+const short = (n) => String(n).replace(/ \d+$/, '');
+const BOOK_COLORS = ['#C4473A', '#2F6DB0', '#4F8A5B', '#E9A93B', '#8E2E25', '#1E2547'];
+
+// ------------------------------------------------------------ Сахна
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const DAY_SKY = new THREE.Color('#BFDCE8'), EVE_SKY = new THREE.Color('#2A2F5C');
+scene.background = DAY_SKY.clone();
+scene.fog = new THREE.Fog(DAY_SKY.clone(), 45, 95);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enablePan = false;
+controls.enableDamping = !reduce;
+controls.minDistance = 9; controls.maxDistance = 46;
+controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.32;
+controls.target.set(0, 1.6, 0);
+camera.position.set(0, 17, 30);
+controls.autoRotateSpeed = 0.6;
+
+const hemi = new THREE.HemisphereLight('#FFF6E5', '#6F8F6A', 1.6);
+const sun = new THREE.DirectionalLight('#FFFFFF', 1.5);
+sun.position.set(12, 20, 8);
+scene.add(hemi, sun);
+
+const mat = (c, extra = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+const M = {
+  grass: mat('#8DBF8F'), grassDark: mat('#4F8A5B'), river: mat('#7FB4C9'), wood: mat('#8A5A3B'), woodDark: mat('#6E4329'),
+  red: mat('#C4473A'), gold: mat('#E9A93B'), rock: mat('#A9A2B8'), snow: mat('#FFFFFF'), leaf: mat('#4F8A5B'), leaf2: mat('#6FA56F'),
+  white: mat('#F7F0E3'), dark: mat('#1E2547'), shadow: new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.14, depthWrite: false })
+};
+
+// Жер: дөңгелек жайлау
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(24, 25.5, 2, 48, 1), M.grass);
+ground.position.y = -1; scene.add(ground);
+const rim = new THREE.Mesh(new THREE.CylinderGeometry(25.5, 22, 3, 48, 1), mat('#C9A27A'));
+rim.position.y = -3.5; scene.add(rim);
+// Көл
+const lake = new THREE.Mesh(new THREE.CircleGeometry(3.6, 28), M.river);
+lake.rotation.x = -Math.PI / 2; lake.scale.set(0.7, 0.7, 1); lake.position.set(-16.4, 0.03, 12.3); scene.add(lake);
+// Тау етегі: аралдың бір жағындағы таулар
+for (let i = 0; i < 9; i++) {
+  const a = Math.PI * 1.12 + (i / 8) * Math.PI * 0.76, r = 21.2 + (i % 2) * 1.0;
+  const h = 4.2 + ((i * 5) % 4) * 1.1, rad = 2.6 + (i % 3) * 0.5;
+  const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), M.rock);
+  m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); m.rotation.y = i; scene.add(m);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.38 * 1.1, h * 0.38, 6), M.snow);
+  cap.position.set(m.position.x, h * 0.81 + 0.03, m.position.z); cap.rotation.y = i; scene.add(cap);
+}
+// Төбешіктер мен гүлдер
+for (let i = 0; i < 26; i++) {
+  const a = i * 2.4, r = 5 + (i * 37 % 17);
+  if (nearRing(r)) continue;
+  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + (i % 3) * 0.25, 0), M.grassDark);
+  b.position.set(Math.cos(a) * r, 0.1, Math.sin(a) * r); b.scale.y = 0.6; scene.add(b);
+}
+const tulipGeo = new THREE.ConeGeometry(0.16, 0.34, 5);
+for (let i = 0; i < 60; i++) {
+  const a = i * 1.7, r = 4 + (i * 53 % 190) / 10;
+  if (nearRing(r)) continue;
+  const t = new THREE.Mesh(tulipGeo, i % 3 ? M.red : M.gold);
+  t.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r); t.rotation.x = Math.PI; scene.add(t);
+}
+function blob(x, z, r) {
+  const s = new THREE.Mesh(new THREE.CircleGeometry(r, 20), M.shadow);
+  s.rotation.x = -Math.PI / 2; s.position.set(x, 0.03, z); scene.add(s); return s;
+}
+
+// ------------------------------------------------------------ Бәйтерек
+const tree = new THREE.Group(); scene.add(tree);
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 5, 8), M.wood);
+trunk.position.y = 2.5; tree.add(trunk);
+const crown = new THREE.Group(); crown.position.y = 5; tree.add(crown);
+const leafSpots = [[0, 0.6, 0, 1.9], [1.5, 0.1, 0.4, 1.3], [-1.4, 0.2, -0.3, 1.35], [0.3, 0.2, 1.4, 1.2], [-0.4, 0.3, -1.4, 1.2], [1.0, 1.4, -0.6, 1.0], [-1.0, 1.3, 0.7, 1.0]];
+const leaves = leafSpots.map(([x, y, z, r], i) => {
+  const l = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), i % 2 ? M.leaf : M.leaf2);
+  l.position.set(x, y, z); crown.add(l); return l;
+});
+// Алтын жұмыртқа ұясы
+const nest = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.16, 6, 14), M.wood);
+nest.rotation.x = Math.PI / 2; nest.position.y = 2.75; crown.add(nest);
+const eggMat = new THREE.MeshLambertMaterial({ color: '#E9A93B', emissive: '#E9A93B', emissiveIntensity: 0.1, flatShading: true });
+const egg = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), eggMat);
+egg.scale.set(1, 1.3, 1); egg.position.y = 3.15; crown.add(egg);
+const glow = new THREE.PointLight('#FFD27A', 0, 18);
+glow.position.y = 3.3; crown.add(glow);
+blob(0, 0, 2.6);
+
+// Алтыбақан
+const swing = new THREE.Group(); swing.position.set(5.2, 0, -2.6); swing.rotation.y = 0.9; scene.add(swing);
+for (const s of [-1.3, 1.3]) for (const t of [-0.7, 0.7]) {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.3, 5), M.wood);
+  leg.position.set(s, 1.55, t * 0.55); leg.rotation.x = t * 0.42; swing.add(leg);
+}
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.9, 5), M.wood);
+beam.rotation.z = Math.PI / 2; beam.position.y = 3.1; swing.add(beam);
+const seat = new THREE.Group(); seat.position.y = 3.1; swing.add(seat);
+for (const s of [-0.5, 0.5]) { const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 4), M.dark); rope.position.set(s, -1.2, 0); seat.add(rope); }
+const plank = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.35), M.red); plank.position.y = -2.4; seat.add(plank);
+
+// ------------------------------------------------------------ Киіз үй
+const latticeTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); g.strokeStyle = '#8A5A3B'; g.lineWidth = 7;
+  for (let i = -128; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke(); g.beginPath(); g.moveTo(i + 128, 0); g.lineTo(i, 128); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 1); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const latticeMat = new THREE.MeshLambertMaterial({ map: latticeTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+const smokeGeo = new THREE.IcosahedronGeometry(0.22, 0);
+const smokeMat = new THREE.MeshLambertMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, flatShading: true });
+const smokes = [];
+
+function makeYurt(p) {
+  const g = new THREE.Group();
+  const L = p.level, R = 1.25, H = 0.95;
+  if (L >= 1 && L < 4) { const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true), latticeMat); w.position.y = H / 2; g.add(w); }
+  if (L >= 2 && L < 4) {
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const from = new THREE.Vector3(Math.cos(a) * R, H, Math.sin(a) * R);
+      const to = new THREE.Vector3(Math.cos(a) * 0.28, H + 0.78, Math.sin(a) * 0.28);
+      const dir = to.clone().sub(from);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, dir.length(), 4), M.red);
+      pole.position.copy(from).add(to).multiplyScalar(0.5);
+      pole.quaternion.setFromUnitVectors(up, dir.normalize());
+      g.add(pole);
+    }
+  }
+  if (L >= 3) { const sh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 6, 16), M.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.78; g.add(sh); }
+  if (L >= 4) {
+    const felt = mat(p.felt);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24), felt); wall.position.y = H / 2; g.add(wall);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.3, R + 0.08, 0.8, 24), felt); roof.position.y = H + 0.4; g.add(roof);
+  }
+  if (L >= 5) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.12), mat(p.door)); d.position.set(0, 0.36, R - 0.02); g.add(d); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M.gold); o.position.set(0, 0.42, R + 0.06); g.add(o); }
+  if (L >= 6) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 24, 1, true), M.red); band.position.y = H - 0.1; g.add(band); }
+  if (L >= 7) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20), M.gold); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.75); g.add(rug); const r2 = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 20), M.red); r2.rotation.x = -Math.PI / 2; r2.position.set(0, 0.05, R + 0.75); g.add(r2); }
+  if (L >= 8) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.38, 0.38), M.woodDark); ch.position.set(R + 0.55, 0.19, 0.5); g.add(ch); const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), M.gold); lid.position.set(R + 0.55, 0.4, 0.5); g.add(lid); }
+  if (L >= 9) { const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#B5763F')); body.scale.set(0.8, 1, 0.4); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 4), M.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck); }
+  if (L >= 10) for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(smokeGeo, smokeMat); s.userData.phase = i / 3; s.userData.base = H + 0.9; g.add(s); smokes.push(s); }
+  return g;
+}
+
+function makeLabel(text, me) {
+  const c = document.createElement('canvas'); const g = c.getContext('2d');
+  const font = '800 44px Nunito, system-ui, sans-serif';
+  g.font = font; const w = Math.ceil(g.measureText(text).width) + 48;
+  c.width = w; c.height = 76; g.font = font;
+  g.fillStyle = me ? '#C4473A' : 'rgba(255,255,255,0.95)';
+  g.beginPath(); g.roundRect(2, 2, w - 4, 72, 36); g.fill();
+  g.fillStyle = me ? '#FFFFFF' : '#1E2547'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, w / 2, 40);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.renderOrder = 10; s.scale.set((w / 76) * 0.55, 0.55, 1); return s;
+}
+
+// ------------------------------------------------------------ Жануарлар
+// Жұмсақ, домалақ пішіндер: ертегі кітабындағыдай сүйкімді болсын
+const soft = (c) => new THREE.MeshLambertMaterial({ color: c });
+const UP = new THREE.Vector3(0, 1, 0);
+// Екі нүктенің арасына капсула қою (аяқ, мойын, бас үшін)
+function bone(parent, a, b, r, m) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+  const c = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, d.length() - r * 2 + r), 4, 10), m);
+  c.position.copy(A).add(B).multiplyScalar(0.5); c.quaternion.setFromUnitVectors(UP, d.normalize()); parent.add(c); return c;
+}
+function ball(parent, [x, y, z], r, m, sx = 1, sy = 1, sz = 1) {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); parent.add(b); return b;
+}
+const EYE = soft('#1E2547'), SHINE = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+function eyes(parent, x, y, z, r = 0.035) {
+  for (const s of [-1, 1]) { ball(parent, [x, y, z * s], r, EYE); ball(parent, [x + r * 0.5, y + r * 0.4, z * s + 0.012 * s], r * 0.35, SHINE); }
+}
+// Аяқ: жамбастан айналатын топ (жүргенде тербеледі)
+function leg(parent, x, z, hipY, len, r, m, hoofM) {
+  const pivot = new THREE.Group(); pivot.position.set(x, hipY, z); parent.add(pivot);
+  bone(pivot, [0, 0, 0], [0, -len + r, 0], r, m);
+  if (hoofM) ball(pivot, [0.02, -len + 0.03, 0], r * 1.15, hoofM, 1.1, 0.6, 1.1);
+  return pivot;
+}
+
+function makeHorse(coat, mane, saddle) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const m = soft(coat), dm = soft(mane), hoof = soft('#3A2A22');
+  bone(body, [-0.42, 0.95, 0], [0.38, 0.98, 0], 0.3, m);                 // тұлға
+  ball(body, [0.38, 1.0, 0], 0.31, m);                                    // кеуде
+  const neck = bone(body, [0.48, 1.08, 0], [0.74, 1.55, 0], 0.15, m);     // мойын
+  const head = new THREE.Group(); head.position.set(0.8, 1.6, 0); body.add(head);
+  bone(head, [0, 0, 0], [0.32, -0.16, 0], 0.13, m);                       // бас
+  ball(head, [0.36, -0.2, 0], 0.11, soft(coat === '#F2E6CF' ? '#D9C7A6' : '#5A3A2A'));    // тұмсық
+  eyes(head, 0.13, 0.04, 0.11);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), m); ear.position.set(-0.04, 0.15, 0.07 * s); ear.rotation.z = 0.2; head.add(ear); }
+  for (let i = 0; i < 6; i++) { const k = i / 5; ball(body, [0.46 + k * 0.3, 1.2 + k * 0.48, 0], 0.075, dm, 1.4, 1, 0.6); } // жал
+  ball(head, [-0.03, 0.1, 0], 0.07, dm, 1, 1, 0.7);                       // кекіл
+  const tail = new THREE.Group(); tail.position.set(-0.68, 1.05, 0); body.add(tail);
+  bone(tail, [0, 0, 0], [-0.18, -0.5, 0], 0.07, dm); ball(tail, [-0.2, -0.55, 0], 0.09, dm, 1, 1.4, 1);
+  if (saddle) {
+    const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.42, 16, 1, true, -Math.PI / 2 - 1.1, 2.2), soft('#C4473A'));
+    cloth.rotation.x = Math.PI / 2; cloth.rotation.z = Math.PI / 2; cloth.position.set(-0.02, 0.98, 0); cloth.material.side = THREE.DoubleSide; body.add(cloth);
+    ball(body, [-0.02, 1.3, 0], 0.13, soft('#E9A93B'), 1.4, 0.5, 1.1);
+  }
+  const legs = [[0.32, 0.13], [0.32, -0.13], [-0.36, 0.13], [-0.36, -0.13]].map(([x, z]) => leg(body, x, z, 0.82, 0.8, 0.065, m, hoof));
+  return { g, body, legs, tail, head, gait: 7, swing: 0.45 };
+}
+
+function makeSheep() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const wool = soft('#FBF7EE'), face = soft('#3B2A22');
+  for (const [x, y, z, r] of [[0, 0.55, 0, 0.3], [0.2, 0.58, 0.1, 0.22], [0.2, 0.58, -0.1, 0.22], [-0.2, 0.57, 0.1, 0.23], [-0.2, 0.57, -0.1, 0.23], [0, 0.75, 0, 0.22], [0.05, 0.5, 0.18, 0.2], [0.05, 0.5, -0.18, 0.2]]) ball(body, [x, y, z], r, wool);
+  ball(body, [-0.36, 0.5, 0], 0.17, wool, 1, 0.9, 1.3);                   // құйрық (құйрықты қой)
+  const head = new THREE.Group(); head.position.set(0.36, 0.66, 0); body.add(head);
+  bone(head, [0, 0, 0], [0.16, -0.08, 0], 0.1, face);
+  ball(head, [-0.02, 0.08, 0], 0.1, wool);                                // маңдайдағы жүн
+  for (const s of [-1, 1]) { const ear = ball(head, [0, 0.0, 0.12 * s], 0.06, face, 0.6, 0.4, 1.5); ear.rotation.x = 0.5 * s; }
+  eyes(head, 0.1, 0.03, 0.075, 0.025);
+  const legs = [[0.16, 0.1], [0.16, -0.1], [-0.16, 0.1], [-0.16, -0.1]].map(([x, z]) => leg(body, x, z, 0.38, 0.38, 0.04, face, null));
+  return { g, body, legs, head, gait: 0, swing: 0 };
+}
+
+function makeCamel() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const m = soft('#D8B27A'), dark = soft('#B88A52');
+  bone(body, [-0.45, 1.35, 0], [0.4, 1.35, 0], 0.3, m);
+  ball(body, [-0.2, 1.72, 0], 0.24, m, 1, 1.1, 0.9); ball(body, [0.2, 1.72, 0], 0.24, m, 1, 1.1, 0.9); // екі өркеш
+  ball(body, [-0.2, 1.9, 0], 0.12, dark, 1.4, 0.6, 1);
+  bone(body, [0.55, 1.35, 0], [0.85, 1.15, 0], 0.13, m);                  // мойынның төменгі бөлігі
+  bone(body, [0.85, 1.15, 0], [0.98, 1.78, 0], 0.11, m);                  // мойынның жоғарғы бөлігі
+  const head = new THREE.Group(); head.position.set(1.0, 1.85, 0); body.add(head);
+  bone(head, [0, 0, 0], [0.3, -0.05, 0], 0.11, m);
+  eyes(head, 0.1, 0.05, 0.09);
+  for (const s of [-1, 1]) ball(head, [-0.04, 0.1, 0.07 * s], 0.04, m, 0.8, 1.4, 0.8);
+  const tail = new THREE.Group(); tail.position.set(-0.75, 1.4, 0); body.add(tail); bone(tail, [0, 0, 0], [-0.08, -0.4, 0], 0.035, dark);
+  const legs = [[0.3, 0.14], [0.3, -0.14], [-0.35, 0.14], [-0.35, -0.14]].map(([x, z]) => leg(body, x, z, 1.15, 1.15, 0.07, m, soft('#8A6A44')));
+  return { g, body, legs, tail, head, gait: 4, swing: 0.35 };
+}
+
+function makeEagle() {
+  const g = new THREE.Group();
+  const brown = soft('#5B3A24'), gold = soft('#C98A3B'), beak = soft('#E9A93B');
+  bone(g, [-0.3, 0, 0], [0.22, 0, 0], 0.15, brown);
+  ball(g, [0.33, 0.05, 0], 0.13, gold);
+  const b = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6), beak); b.rotation.z = -Math.PI / 2 - 0.4; b.position.set(0.48, 0.0, 0); g.add(b);
+  eyes(g, 0.4, 0.09, 0.08, 0.022);
+  const wings = [-1, 1].map((s) => {
+    const w = new THREE.Group(); w.position.set(0, 0.04, 0.1 * s); g.add(w);
+    const shape = new THREE.Shape(); shape.moveTo(0.25, 0); shape.quadraticCurveTo(0.1, 0.7, -0.15, 1.15); shape.lineTo(-0.3, 0.9); shape.quadraticCurveTo(-0.3, 0.4, -0.25, 0); shape.closePath();
+    const wm = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshLambertMaterial({ color: '#4A2E1C', side: THREE.DoubleSide }));
+    wm.rotation.x = s * Math.PI / 2; w.add(wm); return w;
+  });
+  const tailShape = new THREE.Shape(); tailShape.moveTo(0, -0.1); tailShape.lineTo(-0.35, -0.16); tailShape.lineTo(-0.35, 0.16); tailShape.lineTo(0, 0.1); tailShape.closePath();
+  const tl = new THREE.Mesh(new THREE.ShapeGeometry(tailShape), new THREE.MeshLambertMaterial({ color: '#4A2E1C', side: THREE.DoubleSide }));
+  tl.rotation.x = Math.PI / 2; tl.position.x = -0.32; g.add(tl);
+  g.scale.setScalar(1.4);
+  return { g, wings };
+}
+
+const animals = [];
+// Жайылып жүрген жылқылар (біреуінің үстінде қызыл тоқым)
+[['#8A5A3B', '#3B2A22', true, 12, 0], ['#3B2A22', '#1E1612', false, 12, 0.3], ['#F2E6CF', '#B9A27E', false, 12, 2.6]].forEach(([c, mn, sd, r, off]) => {
+  const h = makeHorse(c, mn, sd); scene.add(h.g); animals.push({ ...h, r, off, speed: 0.05, kind: 'walk' });
+});
+const camel = makeCamel(); scene.add(camel.g); animals.push({ ...camel, r: 17.4, off: 4.1, speed: -0.03, kind: 'walk' });
+for (let i = 0; i < 9; i++) {
+  const sh = makeSheep();
+  const a = -2.2 + (i % 5) * 0.14, r = 5.2 + Math.floor(i / 5) * 0.9 + (i % 2) * 0.3;
+  sh.g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sh.g.rotation.y = i * 1.3; sh.g.scale.setScalar(0.95 + (i % 3) * 0.08);
+  scene.add(sh.g); animals.push({ ...sh, kind: 'graze', phase: i * 0.9 });
+}
+const eagle = makeEagle(); scene.add(eagle.g);
+
+// ------------------------------------------------------------ Тойдағы отшашу
+const bursts = [];
+const dotTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
+})();
+function firework() {
+  const n = 70, pos = new Float32Array(n * 3), vel = [];
+  const cx = (Math.random() - 0.5) * 16, cy = 11 + Math.random() * 5, cz = (Math.random() - 0.5) * 16;
+  for (let i = 0; i < n; i++) {
+    pos.set([cx, cy, cz], i * 3);
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(4 + Math.random() * 2.5); vel.push(v);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const colors = ['#E9A93B', '#F6D27A', '#FF7A6B', '#9FD3FF', '#B6F0A8'];
+  const m = new THREE.PointsMaterial({ color: colors[Math.floor(Math.random() * colors.length)], size: 0.45, map: dotTex, transparent: true, depthWrite: false, alphaTest: 0.05 });
+  const pts = new THREE.Points(geo, m); scene.add(pts);
+  bursts.push({ pts, vel, age: 0 });
+}
+
+const homeScene = new THREE.Scene();
+homeScene.background = new THREE.Color('#2A2420');
+homeScene.add(new THREE.HemisphereLight('#FFF1D6', '#5A4030', 1.5));
+const homeLight = new THREE.PointLight('#FFD9A0', 12, 14); homeLight.position.set(0, 3.2, 0); homeScene.add(homeLight);
+let room = null, inside = null, guests = [], savedView = null;
+const homeClickables = [];
+
+function ornamentTex(base, a, b, rings) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  g.lineWidth = 18; g.lineCap = 'round';
+  for (let i = 0; i < rings; i++) { g.strokeStyle = i % 2 ? a : b; g.beginPath(); g.arc(256, 256, 236 - i * 46, 0, Math.PI * 2); g.stroke(); }
+  // Қошқар мүйіз тәрізді өрнек: төрт жаққа иілген сызықтар
+  g.strokeStyle = a; g.lineWidth = 14;
+  for (let k = 0; k < 4; k++) {
+    g.save(); g.translate(256, 256); g.rotate(k * Math.PI / 2);
+    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(40, -70, 80, -40, 60, -10); g.bezierCurveTo(48, 6, 30, -6, 40, -22); g.stroke();
+    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(-40, -70, -80, -40, -60, -10); g.bezierCurveTo(-48, 6, -30, -6, -40, -22); g.stroke();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function rectOrnamentTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
+  g.fillStyle = '#8E2E25'; g.fillRect(0, 0, 512, 320);
+  g.strokeStyle = '#E9A93B'; g.lineWidth = 14; g.strokeRect(20, 20, 472, 280);
+  g.fillStyle = '#1E2547'; g.fillRect(48, 48, 416, 224);
+  g.strokeStyle = '#E9A93B'; g.lineWidth = 10;
+  for (const cx of [150, 256, 362]) { g.beginPath(); g.moveTo(cx, 90); g.bezierCurveTo(cx + 50, 60, cx + 60, 140, cx + 20, 140); g.moveTo(cx, 90); g.bezierCurveTo(cx - 50, 60, cx - 60, 140, cx - 20, 140); g.moveTo(cx, 90); g.lineTo(cx, 230); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function bookLabel(text) { return makeLabel(text, false); }
+
+function makeKid(color, hat) {
+  const g = new THREE.Group();
+  bone(g, [0, 0.25, 0], [0, 0.7, 0], 0.22, soft(color));
+  ball(g, [0, 1.08, 0], 0.24, soft('#F2C9A0'));
+  eyes(g, 0.2, 1.12, 0.08, 0.03);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.14, 14), soft(hat)); h.position.y = 1.3; g.add(h);
+  ball(g, [0.21, 1.0, 0], 0.05, soft('#E59A86'), 0.5, 1, 1.6);
+  return g;
+}
+
+function buildRoom(p) {
+  if (room) { homeScene.remove(room); room.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  room = new THREE.Group(); homeScene.add(room); homeClickables.length = 0; guests = [];
+  const L = p.level, R = 5, H = 1.9, TOP = 3.7;
+  const feltIn = soft('#E8D9BC'); feltIn.side = THREE.BackSide;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true), feltIn); wall.position.y = H / 2; room.add(wall);
+  const lt = latticeTex.clone(); lt.needsUpdate = true; lt.repeat.set(16, 1);
+  const lat = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, H, 40, 1, true), new THREE.MeshLambertMaterial({ map: lt, transparent: true, alphaTest: 0.3, side: THREE.BackSide }));
+  lat.position.y = H / 2; room.add(lat);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.85, R, TOP - H, 40, 1, true), feltIn); roof.position.y = H + (TOP - H) / 2; room.add(roof);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    bone(room, [Math.cos(a) * (R - 0.1), H, Math.sin(a) * (R - 0.1)], [Math.cos(a) * 0.85, TOP, Math.sin(a) * 0.85], 0.035, soft('#C4473A'));
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.09, 8, 32), soft('#8A5A3B')); ring.rotation.x = Math.PI / 2; ring.position.y = TOP; room.add(ring);
+  for (const a of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.76, 6), soft('#8A5A3B')); bar.rotation.z = Math.PI / 2; bar.rotation.y = a; bar.position.y = TOP + 0.08; room.add(bar);
+  }
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.86, 32), new THREE.MeshBasicMaterial({ color: '#CFE8F5' })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.15; room.add(sky);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 48), soft('#A47C55')); floor.rotation.x = -Math.PI / 2; room.add(floor);
+  // Есік (оңтүстік жақта), оған қарама-қарсы — төр
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(p.door)); door.position.set(0, 0.8, R - 0.1); room.add(door);
+  const dOrn = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), soft('#E9A93B')); dOrn.position.set(0, 1.0, R - 0.18); room.add(dOrn);
+  // Кітап сөресі: оқыған ертегі саны
+  const shelf = new THREE.Group(); shelf.position.set(-3.3, 0, -3.5); shelf.lookAt(0, 0, 0); room.add(shelf);
+  const wood = soft('#8A5A3B');
+  for (const y of [0.05, 0.62, 1.19, 1.76]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.4), wood); b.position.y = y; shelf.add(b); }
+  for (const x of [-0.85, 0.85]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.8, 0.4), wood); b.position.set(x, 0.9, 0); shelf.add(b); }
+  const n = Math.min(p.books.length, 36);
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / 12), col = i % 12;
+    const h = 0.38 + ((i * 7) % 4) * 0.035;
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.11, h, 0.3), soft(BOOK_COLORS[i % BOOK_COLORS.length]));
+    bk.position.set(-0.75 + col * 0.135, 0.08 + row * 0.57 + h / 2, 0); shelf.add(bk);
+  }
+  const sl = makeLabel(`Кітаптар: ${p.books.length}`, false); sl.scale.multiplyScalar(0.45); sl.position.set(0, 2.15, 0); shelf.add(sl);
+  shelf.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(shelf);
+  // Бөліктерге байланысты заттар
+  if (L >= 6) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.12, R - 0.12, 0.22, 40, 1, true), new THREE.MeshLambertMaterial({ color: '#C4473A', side: THREE.BackSide })); band.position.y = H - 0.15; room.add(band); }
+  if (L >= 7) { const rug = new THREE.Mesh(new THREE.CircleGeometry(3.3, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#C4473A', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug); }
+  if (L >= 8) {
+    const chest = new THREE.Group(); chest.position.set(0, 0, -R + 0.75); room.add(chest);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 0.75), soft('#6E4329')); box.position.y = 0.375; chest.add(box);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.1, 0.79), soft('#E9A93B')); trim.position.y = 0.72; chest.add(trim);
+    ['#C4473A', '#2F6DB0', '#4F8A5B', '#E9A93B', '#F7F0E3'].forEach((c, i) => { const q = new THREE.Mesh(new THREE.BoxGeometry(1.6 - i * 0.05, 0.16, 0.62), soft(c)); q.position.y = 0.86 + i * 0.165; chest.add(q); });
+  }
+  if (L >= 9) {
+    const d = new THREE.Group(); d.position.set(3.4, 1.1, -3.55); d.lookAt(0, 1.1, 0); room.add(d);
+    ball(d, [0, -0.25, 0.05], 0.26, soft('#B5763F'), 0.8, 1.15, 0.35);
+    bone(d, [0, -0.05, 0.06], [0, 0.95, 0.06], 0.04, soft('#6E4329'));
+    ball(d, [0, -0.25, 0.13], 0.05, soft('#3A2A22'));
+  }
+  if (L >= 10) {
+    const tus = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.25), new THREE.MeshLambertMaterial({ map: rectOrnamentTex() }));
+    tus.position.set(-4.55, 1.05, 0.6); tus.lookAt(0, 1.05, 0.6); room.add(tus);
+  }
+  // Дастарқан
+  const table = new THREE.Group(); room.add(table);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.08, 28), soft('#8A5A3B')); top.position.y = 0.32; table.add(top);
+  const cloth = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.1, 0.02, 28), soft('#EADFCB')); cloth.position.y = 0.37; table.add(cloth);
+  for (const a of [0, 2.1, 4.2]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6), soft('#6E4329')); l.position.set(Math.cos(a) * 0.7, 0.15, Math.sin(a) * 0.7); table.add(l); }
+  const treats = new THREE.Group(); treats.visible = false; table.add(treats);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 0.16, 16), soft('#2F6DB0')); bowl.position.y = 0.46; treats.add(bowl);
+  for (let i = 0; i < 9; i++) ball(treats, [Math.cos(i * 0.7) * 0.15 * (i % 3), 0.56 + (i % 2) * 0.05, Math.sin(i * 0.7) * 0.15 * (i % 3)], 0.08, soft('#D9973B'), 1, 0.8, 1);
+  for (const a of [1.2, 3.3, 5.2]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.12, 12), soft('#F7F0E3')); cup.position.set(Math.cos(a) * 0.65, 0.44, Math.sin(a) * 0.65); treats.add(cup); }
+  room.userData = { treats };
+  return room;
+}
+
+function seatGuests(hostLabel, hostIsMe, names) {
+  const { treats } = room.userData; treats.visible = true;
+  const all = [{ name: hostLabel, color: '#C4473A', hat: '#1E2547' }, ...names.map((nm, i) => ({ name: nm, color: ['#2F6DB0', '#4F8A5B', '#E9A93B'][i % 3], hat: ['#C4473A', '#E9A93B', '#1E2547'][i % 3] }))];
+  all.forEach((gst, i) => {
+    // Барлығы дастарқанның арғы жағында отырады, камераға беті көрінеді
+    const a = all.length === 1 ? Math.PI * 1.5 : Math.PI * (1.12 + 0.76 * i / (all.length - 1));
+    const k = makeKid(gst.color, gst.hat); k.position.set(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55); k.lookAt(0, 0, 0); k.rotateY(-Math.PI / 2);
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16), soft('#C4473A')); cushion.position.copy(k.position); cushion.position.y = 0.05; room.add(cushion);
+    k.position.y = 0.08; room.add(k);
+    const lb = makeLabel(gst.name, i === 0 && hostIsMe); lb.scale.multiplyScalar(0.38); lb.position.set(k.position.x, 1.62, k.position.z); room.add(lb);
+    guests.push({ k, phase: i });
+  });
+}
+
+// ------------------------------------------------------------ Үйлерді орналастыру
+let yurts = [], labels = [], hooks = {};
+function clearHomes() {
+  for (const y of yurts) { scene.remove(y); y.userData.blob && scene.remove(y.userData.blob); }
+  for (const l of labels) { scene.remove(l); l.material.map.dispose(); l.material.dispose(); }
+  smokes.length = 0; yurts = []; labels = [];
+}
+function placeHomes(homes) {
+  clearHomes();
+  const inner = Math.min(homes.length, 10), outer = homes.length - inner;
+  homes.forEach((h, i) => {
+    const ring = i < inner ? 0 : 1, k = ring ? i - inner : i, n = ring ? outer : inner;
+    const a = (k / Math.max(n, 1)) * Math.PI * 2 + Math.PI / 2 + 0.55 + (ring ? Math.PI / Math.max(n, 1) : 0);
+    const r = RINGS[ring];
+    const y = makeYurt(h);
+    y.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); y.lookAt(0, 0, 0);
+    y.userData.home = h;
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 1.3; y.add(hit);
+    y.traverse((o) => { o.userData.yurt = y; });
+    if (h.level === 0) { // әлі ештеңе жоқ: жерде қазық пен жіп
+      const peg = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.03, 4, 32), M.wood); peg.rotation.x = Math.PI / 2; peg.position.y = 0.04; y.add(peg);
+    }
+    scene.add(y); y.userData.blob = blob(y.position.x, y.position.z, 1.7);
+    const label = makeLabel(h.me ? 'Сен' : short(h.nickname), h.me);
+    label.position.set(y.position.x, 2.75, y.position.z); scene.add(label); labels.push(label);
+    yurts.push(y);
+  });
+}
+function rebuildHome(h) {
+  const old = yurts.find((y) => y.userData.home.id === h.id); if (!old) return;
+  const y = makeYurt(h); y.position.copy(old.position); y.rotation.copy(old.rotation); y.userData.home = h;
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; y.add(hit);
+  y.traverse((o) => { o.userData.yurt = y; }); y.userData.blob = old.userData.blob;
+  scene.remove(old); scene.add(y); yurts[yurts.indexOf(old)] = y;
+}
+
+// ------------------------------------------------------------ Бәйтерек пен той
+let treeTarget = 1, partyOn = false, replayUntil = 0, eve = 0;
+function setGoal(frac) {
+  const g = Math.max(0, Math.min(1, frac));
+  treeTarget = 0.55 + 0.45 * g;
+  leaves.forEach((l, i) => { l.visible = i < 3 + Math.round(g * (leaves.length - 3)); });
+}
+const replaying = () => performance.now() < replayUntil;
+function party(on) { partyOn = on; if (on && !reduce) for (let i = 0; i < 8; i++) setTimeout(firework, i * 450); }
+function replay(ms = 9000) {
+  replayUntil = performance.now() + ms; treeTarget = 1; leaves.forEach((l) => { l.visible = true; });
+  focus(new THREE.Vector3(0, 5, 0), 24);
+  if (!reduce) for (let i = 0; i < 10; i++) setTimeout(firework, 600 + i * 500);
+}
+
+// ------------------------------------------------------------ Камера
+let fly = null;
+function focus(target, dist, dir) {
+  const d = dir || camera.position.clone().sub(controls.target).normalize();
+  const toPos = target.clone().add(d.multiplyScalar(dist));
+  toPos.y = Math.max(toPos.y, target.y + dist * 0.45, 3);
+  if (reduce) { controls.target.copy(target); camera.position.copy(toPos); return; }
+  fly = { fromT: controls.target.clone(), toT: target.clone(), fromP: camera.position.clone(), toP: toPos, t: 0 };
+}
+function focusYurt(y) {
+  const out = y.position.clone().setY(0).normalize();
+  const phone = innerWidth < innerHeight;
+  focus(new THREE.Vector3(y.position.x, phone ? -1.6 : 0.2, y.position.z), phone ? 13 : 11, out.add(new THREE.Vector3(0, 0.75, 0)).normalize());
+}
+const focusHome = (id) => { const y = yurts.find((v) => v.userData.home.id === id); if (y) focusYurt(y); };
+const focusTree = () => focus(new THREE.Vector3(0, 4, 0), 18);
+
+// ------------------------------------------------------------ Үйдің ішіне кіру
+function enterHome(h) {
+  inside = h;
+  savedView = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, minP: controls.minPolarAngle, maxP: controls.maxPolarAngle };
+  buildRoom(h);
+  seatGuests(h.me ? 'Сен' : short(h.nickname), h.me, h.guests.map(short).slice(0, 5));
+  if (!h.guests.length) room.userData.treats.visible = false;
+  fly = null; controls.autoRotate = false;
+  controls.minDistance = 1.5; controls.maxDistance = 6; controls.minPolarAngle = 0.15; controls.maxPolarAngle = 1.45;
+  controls.target.set(0, 0.75, -0.9); camera.position.set(0, 2.3, 4.1);
+  resize();
+}
+function exitHome() {
+  inside = null;
+  const v = savedView; camera.position.copy(v.pos); controls.target.copy(v.target);
+  Object.assign(controls, { minDistance: v.min, maxDistance: v.max, minPolarAngle: v.minP, maxPolarAngle: v.maxP });
+  resize();
+}
+
+// ------------------------------------------------------------ Басу
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; hooks.onTouch && hooks.onTouch(); });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (inside) { if (ray.intersectObjects(homeClickables, true).length) hooks.onShelf && hooks.onShelf(); return; }
+  const hit = ray.intersectObjects(yurts, true).find((x) => x.object.userData.yurt);
+  if (hit) { const y = hit.object.userData.yurt; focusYurt(y); hooks.onHome && hooks.onHome(y.userData.home); } else hooks.onEmpty && hooks.onEmpty();
+});
+const floaters = [];
+function floatText(homeId, text) {
+  const y = yurts.find((v) => v.userData.home.id === homeId); if (!y) return;
+  const s = makeLabel(text, false); s.position.set(y.position.x, 3.4, y.position.z); scene.add(s); floaters.push({ s, t: 0 });
+}
+
+// ------------------------------------------------------------ Өлшем және цикл
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // Үйдің ішінде тар телефон экранына дастарқан мен балалар сыйсын
+  camera.fov = inside ? (w < h ? 72 : 55) : (w < h ? 55 : 45); camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clock = new THREE.Clock();
+let onFirstFrame = null;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / 1.1); const k = 1 - Math.pow(1 - fly.t, 3);
+    controls.target.lerpVectors(fly.fromT, fly.toT, k); camera.position.lerpVectors(fly.fromP, fly.toP, k);
+    if (fly.t >= 1) fly = null;
+  }
+  controls.update();
+  if (inside) {
+    const r = Math.hypot(camera.position.x, camera.position.z);
+    if (r > 4.3) { camera.position.x *= 4.3 / r; camera.position.z *= 4.3 / r; }
+    const rr = Math.min(r, 4.3), roofY = 1.9 + Math.max(0, (5 - rr) / 4.15) * 1.8 - 0.35;
+    if (camera.position.y > roofY) camera.position.y = roofY;
+    if (camera.position.y < 0.5) camera.position.y = 0.5;
+    if (!reduce) guests.forEach((g) => { g.k.position.y = 0.08 + Math.abs(Math.sin(t * 2.2 + g.phase)) * 0.03; });
+    renderer.render(homeScene, camera);
+  } else {
+    const rep = replaying(), festive = partyOn || rep;
+    const target = rep ? 1 : treeTarget;
+    tree.scale.setScalar(tree.scale.x + (target - tree.scale.x) * (reduce ? 1 : Math.min(1, dt * 3)));
+    eggMat.emissiveIntensity += ((festive ? 1.1 : 0.1) - eggMat.emissiveIntensity) * Math.min(1, dt * 2);
+    glow.intensity = festive ? 30 + (reduce ? 0 : Math.sin(t * 3) * 6) : 0;
+    eve += ((festive ? 0.75 : 0) - eve) * Math.min(1, dt * (reduce ? 50 : 1));
+    scene.background.copy(DAY_SKY).lerp(EVE_SKY, eve); scene.fog.color.copy(scene.background);
+    hemi.intensity = 1.6 - eve * 0.7; sun.intensity = 1.5 - eve * 0.9;
+    if (!rep && replayUntil) { replayUntil = 0; leaves.forEach((l, i) => { l.visible = i < leafCount; }); }
+    if (!reduce) {
+      seat.rotation.x = Math.sin(t * 1.6) * 0.35;
+      for (const a of animals) {
+        if (a.kind === 'graze') { const k = (Math.sin(t * 0.7 + a.phase) + 1) / 2; a.head.rotation.z = -0.7 * k; a.body.position.y = Math.abs(Math.sin(t * 2 + a.phase)) * 0.015; continue; }
+        const ang = t * a.speed + a.off * 6;
+        a.g.position.set(Math.cos(ang) * a.r, 0, Math.sin(ang) * a.r);
+        a.g.rotation.y = a.speed > 0 ? -ang - Math.PI / 2 : -ang + Math.PI / 2;
+        const ph = t * a.gait + a.off;
+        a.legs.forEach((l, i) => { l.rotation.z = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * a.swing; });
+        a.body.position.y = Math.abs(Math.sin(ph)) * 0.04;
+        if (a.tail) a.tail.rotation.x = Math.sin(t * 2.2 + a.off) * 0.35;
+        if (a.head) a.head.rotation.z = Math.sin(ph * 0.5) * 0.08;
+      }
+      const ea = t * 0.18;
+      eagle.g.position.set(Math.cos(ea) * 11, 12 + Math.sin(t * 0.6) * 0.6, Math.sin(ea) * 11);
+      eagle.g.rotation.set(0.25, -ea - Math.PI / 2, 0);
+      const f = Math.sin(t * 2.4) * 0.35; eagle.wings[0].rotation.x = f; eagle.wings[1].rotation.x = -f;
+      for (const sm of smokes) { const k = (t * 0.25 + sm.userData.phase) % 1; sm.position.set(Math.sin(k * 6) * 0.15, sm.userData.base + k * 1.6, 0); sm.scale.setScalar(0.6 + k * 1.4); }
+    } else {
+      eagle.g.position.set(9, 12, -6);
+      for (const sm of smokes) sm.position.set(0, sm.userData.base + sm.userData.phase * 1.2, 0);
+    }
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i]; b.age += dt;
+      const arr = b.pts.geometry.attributes.position.array;
+      b.vel.forEach((v, j) => { v.y -= 4 * dt; v.multiplyScalar(0.985); arr[j * 3] += v.x * dt; arr[j * 3 + 1] += v.y * dt; arr[j * 3 + 2] += v.z * dt; });
+      b.pts.geometry.attributes.position.needsUpdate = true;
+      b.pts.material.opacity = Math.max(0, 1 - b.age / 1.8);
+      if (b.age > 1.8) { scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); bursts.splice(i, 1); }
+    }
+    if (festive && !reduce && bursts.length < 2 && Math.random() < dt * 0.8) firework();
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const fl = floaters[i]; fl.t += dt;
+      fl.s.position.y = 3.4 + fl.t * (reduce ? 0 : 0.8); fl.s.material.opacity = Math.max(0, 1 - fl.t / 2.2);
+      if (fl.t > 2.2) { scene.remove(fl.s); fl.s.material.map.dispose(); fl.s.material.dispose(); floaters.splice(i, 1); }
+    }
+    renderer.render(scene, camera);
+  }
+  if (onFirstFrame) { const f = onFirstFrame; onFirstFrame = null; f(); }
+});
+let leafCount = leaves.length;
+const _setGoal = setGoal;
+
+export function start(h) {
+  hooks = h;
+  return new Promise((resolve) => {
+    onFirstFrame = resolve;
+  });
+}
+export const view = {
+  placeHomes, rebuildHome, focusHome, focusTree, enterHome, exitHome, floatText, party, replay,
+  setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
+};
+if (location.hash === '#debug') window.__aul = { camera, controls, animals, eagle };

@@ -314,7 +314,7 @@ textarea:focus { border-color: var(--sky-deep); outline: none; }
 .tabbar {
   position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 30;
   width: min(100%, 560px);
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--card); border-top: 2px solid var(--line);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   box-shadow: 0 -6px 20px rgba(31, 58, 95, .08);
@@ -322,7 +322,7 @@ textarea:focus { border-color: var(--sky-deep); outline: none; }
 @media (min-width: 561px) { .tabbar { bottom: 12px; border-radius: 22px; border: 2px solid var(--line); padding-bottom: 6px; } }
 .tabbar a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: 58px; border-radius: 16px; text-decoration: none; color: var(--ink-soft); font-weight: 800; font-size: 13px;
+  min-height: 58px; border-radius: 16px; text-decoration: none; color: var(--ink-soft); font-weight: 800; font-size: 12px; min-width: 0;
 }
 .tabbar svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .tabbar a[aria-current="page"] { color: var(--ink); background: #eaf6fa; }
@@ -441,6 +441,8 @@ body.no-tabbar .tabbar { display: none; }
 .board .pt { grid-area: pt; font-weight: 900; font-size: 20px; white-space: nowrap; }
 .my-rank b { font-size: 30px; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; font-weight: 800; }
+.orn-line { display: block; margin-top: 8px; padding: 10px; border-radius: 14px; background: #fff4dc; color: #5a3a00; font-weight: 700; text-decoration: none; line-height: 1.35; }
+.orn-line b { color: #9a5b00; }
 .rank-line { display: block; margin-top: 12px; padding: 10px; border-radius: 14px; background: #eaf6fa; color: var(--ink); font-weight: 700; text-decoration: none; }
 .account p { margin: 0 0 10px; }
 details.danger { margin-top: 12px; }

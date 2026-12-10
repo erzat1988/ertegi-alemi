@@ -832,6 +832,8 @@
     const q = state.quiz;
     q.result = r.result;
     q.rank = r.rank;
+    q.ornaments = r.ornaments || 0;
+    q.ornamentBalance = r.ornamentBalance ?? null;
     q.justLit = Boolean(r.firstTime);
     q.phase = 'result';
     delete local[quizKey()];
@@ -863,6 +865,7 @@
           </ul>
           ${r.oral.status === 'graded' && r.oral.feedback ? `<p class="notice ok" style="margin-top:12px">🐦 ${esc(r.oral.feedback)}</p>` : ''}
           ${q.rank ? `<a class="rank-line" href="#/rating">🏆 Рейтингтегі орның: <b>${q.rank.rank}</b> · ${num(q.rank.points)} ұпай</a>` : ''}
+          ${q.ornamentBalance != null ? `<a class="orn-line" href="/aul.html"><b>${q.ornaments ? `+${q.ornaments} ою` : 'Ою'}</b> · сенде барлығы ${num(q.ornamentBalance)} ою. Ауылға барып, киіз үйіңе бөлік қос →</a>` : ''}
         </div>
         ${q.justLit ? `<h2 class="section-title">Оқу картасында жаңа шам жанды!</h2>${lampMap(q.storyId)}` : ''}
         <h2 class="section-title">Тест жауаптары</h2>

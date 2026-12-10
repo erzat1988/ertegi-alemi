@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BFDCE8">
+<title>Ертегі ауылы</title>
+<link rel="icon" href="/images/swallow.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/aul.css">
+</head>
+<body>
+<canvas id="scene" aria-label="Ертегі ауылының 3D көрінісі: ортада бәйтерек, айналасында балалардың киіз үйлері"></canvas>
+<div class="ui loading" id="loading">Ауыл жүктеліп жатыр…</div>
+
+<div class="ui top" id="top">
+  <div class="title">
+    <a class="back" href="/" aria-label="Ертегілерге қайту">←</a>
+    <h1>Ертегі ауылы</h1>
+    <span class="chip" id="balance" aria-live="polite">… ою</span>
+  </div>
+  <section class="goal" aria-labelledby="goalTitle">
+    <div class="goal-row"><b id="goalTitle">Ауылдың бәйтерегі</b><span class="num" id="goalNum"></span></div>
+    <div class="bar" role="progressbar" aria-labelledby="goalTitle" aria-valuemin="0" id="goalBar"><span id="goalFill"></span></div>
+    <p id="goalText"></p>
+  </section>
+  <div class="memory" id="memory" hidden><span id="memoryText"></span><button id="replay">Тойды көру</button></div>
+</div>
+
+<div class="ui hint" id="hint">Саусақпен айналдыр, үйді бас</div>
+
+<div class="ui flat" id="flat" hidden>
+  <p class="notice">Бұл құрылғыда 3D ауыл ашылмады. Ауылдағы үйлердің тізімі:</p>
+  <ul class="list" id="flatList"></ul>
+</div>
+
+<div class="ui bottom" id="dock">
+  <nav class="dock" aria-label="Ауыл">
+    <button id="goMe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19 Q12 2 21 19Z M10 19v-5h4v5"/></svg>Менің үйім</button>
+    <button id="goTree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22v-8 M12 14c-5 0-8-3-8-6a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 3-3 6-8 6z"/><circle cx="12" cy="4" r="1.6"/></svg>Бәйтерек</button>
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>Ертегілер</a>
+  </nav>
+</div>
+
+<div class="ui card" id="card" role="dialog" aria-modal="false" aria-labelledby="cName" aria-hidden="true">
+  <div class="card-in">
+    <div class="card-head">
+      <div><h2 id="cName">—</h2><div class="sub" id="cSub"></div></div>
+      <button class="close" id="cClose" aria-label="Жабу">×</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="cStories">0</b><span>ертегі</span></div>
+      <div class="stat"><b id="cPoints">0</b><span>ұпай</span></div>
+      <div class="stat"><b id="cParts">0/10</b><span>үй бөлігі</span></div>
+    </div>
+    <div class="parts" id="cPartsList"></div>
+    <div id="cMine" hidden>
+      <button class="btn-main" id="cBuy"></button>
+      <a class="btn-line" id="cRead" href="/" hidden></a>
+    </div>
+    <div class="reacts" id="reacts"></div>
+    <div class="card-actions">
+      <button class="btn-main alt" id="cEnter">Үйге кіру</button>
+      <button class="link-btn" id="cBlock" hidden>Бұғаттау</button>
+    </div>
+    <div class="note" id="cNote">Балалар тек дайын сөздермен сөйлеседі: еркін чат жоқ.</div>
+  </div>
+</div>
+
+<div class="ui home-top" id="homeTop" hidden>
+  <div><div><h2 id="hTitle">Үй</h2><small id="hSub"></small></div><button class="btn-line" id="hExit">Ауылға шығу</button></div>
+</div>
+<div class="ui home-bottom" id="homeBottom" hidden>
+  <div>
+    <p id="hInfo"></p>
+    <div class="two" id="hOwn"><button class="btn-main" id="hInvite">Қонаққа шақыру</button><button class="btn-line" id="hBooks">Кітап сөресі</button></div>
+    <div id="hGuest" hidden>
+      <div class="reacts" id="hReacts"></div>
+      <button class="btn-line wide" id="hBooks2">Кітап сөресін қарау</button>
+    </div>
+  </div>
+</div>
+
+<div class="ui sheet" id="inviteSheet" hidden role="dialog" aria-modal="true" aria-labelledby="invTitle">
+  <div class="sheet-in">
+    <h2 id="invTitle">Кімді шақырасың?</h2>
+    <p class="note">Үш досыңды таңда. Олар ауылға кіргенде шақыруды көреді.</p>
+    <div id="invList" class="picks"></div>
+    <p class="err" id="invErr" hidden></p>
+    <div class="two"><button class="btn-line" id="invCancel">Болдырмау</button><button class="btn-main" id="invSend" disabled>Шақыру</button></div>
+  </div>
+</div>
+<div class="ui sheet" id="infoSheet" hidden role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="sheet-in">
+    <h2 id="infoTitle"></h2>
+    <p class="note" id="infoNote"></p>
+    <ul class="list" id="infoList"></ul>
+    <button class="btn-main" id="infoClose">Жабу</button>
+  </div>
+</div>
+<div class="ui sheet" id="askSheet" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle">
+  <div class="sheet-in">
+    <h2 id="askTitle"></h2>
+    <p class="note" id="askNote"></p>
+    <div class="two"><button class="btn-line" id="askNo">Бас тарту</button><button class="btn-main" id="askYes">Бару</button></div>
+  </div>
+</div>
+
+<div class="ui toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/aul.js"></script>
+</body>
+</html>

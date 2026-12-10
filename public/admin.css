@@ -57,3 +57,12 @@
 .pager { justify-content: center; align-items: center; gap: 12px; margin-top: 12px; }
 .danger { margin-top: 28px; padding-top: 8px; border-top: 2px dashed var(--line); }
 .btn-danger { background: #b3261e !important; color: #fff !important; border-color: #b3261e !important; }
+
+/* Ертегі ауылы */
+.village-goal { background: #fff; border: 1px solid var(--line, #E5DCC8); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.village-goal .meter { height: 12px; border-radius: 999px; background: #EFE6D3; overflow: hidden; margin: 10px 0; }
+.village-goal .meter span { display: block; height: 100%; background: #E9A93B; }
+.goal-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.goal-form input { width: 120px; min-height: 40px; font: inherit; padding: 0 10px; border-radius: 10px; border: 1px solid #C9BDA4; }
+.tag.ok { background: #4F8A5B; color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+.sub-title { font-size: 15px; margin: 14px 0 6px; }

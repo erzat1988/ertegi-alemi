@@ -249,6 +249,8 @@ async function readAndQuiz(page, id, answers, oralText) {
   await pa.waitForSelector('#tokenErr:not([hidden])');
   await pa.fill('#token', ADMIN);
   await pa.click('#tokenForm button');
+  await pa.waitForSelector('#goalForm'); // әкімші беті шолудан ашылады (ауыл бөлімімен)
+  await pa.click('[data-tab=stories]');
   await pa.waitForSelector('.admin-list');
   const counts = await pa.$$eval('.stats .stat b', (b) => b.map((x) => Number(x.textContent)));
   assert(counts[0] + counts[1] + counts[2] >= 100, 'catalog has 100: ' + counts);

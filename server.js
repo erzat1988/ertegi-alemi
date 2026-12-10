@@ -20,6 +20,7 @@ const { db } = require('./lib/db');
 const auth = require('./lib/auth');
 const repo = require('./lib/repo');
 const stats = require('./lib/admin-stats');
+const village = require('./lib/village');
 const { config: ai, transcribe } = require('./lib/openai');
 const content = require('./lib/content');
 const { coverSvg } = require('./lib/cover');
@@ -31,6 +32,7 @@ const MAX_ANSWER_CHARS = 1500;
 const DEMO = ai.demo;
 
 repo.seed();
+village.backfill(); // бұрынғы нәтижелерге ою бір рет есептеледі
 
 const app = express();
 app.disable('x-powered-by');
@@ -164,7 +166,10 @@ app.put('/api/progress/:storyId', auth.requireUser, (req, res) => {
   const s = repo.getStory(req.params.storyId);
   if (!s) return res.status(404).json({ error: 'Ертегі табылмады' });
   const { page, readComplete, restart } = req.body || {};
-  res.json(repo.updateReading(req.user.id, s, { page, readComplete: readComplete === true, restart: restart === true }));
+  const prog = repo.updateReading(req.user.id, s, { page, readComplete: readComplete === true, restart: restart === true });
+  // Оқылған беттерге ою (әр бетке бір рет қана)
+  const ornaments = restart ? 0 : village.awardPages(req.user.id, s.id, prog.page, s.pages.length, prog.readComplete);
+  res.json({ ...prog, ornaments });
 });
 
 // ------------------------------------------------------------------ Тест
@@ -244,7 +249,8 @@ function finish(req, res, a, extra = {}) {
   const result = content.buildResult(a, story, DEMO);
   const out = repo.finalizeAttempt(req.user.id, a, result);
   const lb = repo.leaderboard({ userId: req.user.id, size: 5 });
-  res.json({ ...extra, result: out.result, firstTime: out.firstTime, rank: lb.me });
+  const ornaments = village.awardResult(req.user.id, a.storyId, out.result);
+  res.json({ ...extra, result: out.result, firstTime: out.firstTime, rank: lb.me, ornaments, ornamentBalance: village.balance(req.user.id) });
 }
 
 app.post('/api/quiz/:quizId/oral', auth.requireUser, auth.rateLimit('oral', 60, 3600000), wrap(async (req, res) => {
@@ -287,6 +293,26 @@ app.get('/api/leaderboard', (req, res) => {
   res.json(repo.leaderboard({ page: req.query.page, size: req.query.size, userId: u ? u.id : null }));
 });
 
+// ------------------------------------------------------------------ Ертегі ауылы
+app.use('/api/village', auth.requireUser, auth.rateLimit('village', 240, 600000));
+app.get('/api/village', (req, res) => {
+  const v = village.village(req.user.id);
+  village.markNotesSeen(req.user.id); // жылы сөздер бір рет көрсетіледі
+  res.json(v);
+});
+const vres = (res, r) => (r && r.error ? res.status(400).json(r) : res.json(r));
+app.post('/api/village/buy', (req, res) => vres(res, village.buyNext(req.user.id)));
+app.get('/api/village/homes/:id', (req, res) => {
+  const h = village.home(req.params.id, req.user.id);
+  if (!h) return res.status(404).json({ error: 'Үй табылмады.' });
+  if (!h.me && h.level >= 4) village.visit(req.user.id, h.id);
+  res.json(h);
+});
+app.post('/api/village/invite', (req, res) => vres(res, village.invite(req.user.id, req.body && req.body.to)));
+app.post('/api/village/invites/:id', (req, res) => vres(res, village.answerInvite(req.user.id, req.params.id, Boolean(req.body && req.body.accept))));
+app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id, req.body && req.body.to, req.body && req.body.phrase)));
+app.post('/api/village/block', (req, res) => vres(res, village.block(req.user.id, req.body && req.body.id)));
+
 // ------------------------------------------------------------------ Әкімші (редактор)
 function requireAdmin(req, res, next) {
   if (!ADMIN_TOKEN) return res.status(403).json({ error: 'Әкімші бөлімі өшірулі: .env ішінде ADMIN_TOKEN орнатыңыз.' });
@@ -297,12 +323,16 @@ function requireAdmin(req, res, next) {
 }
 app.use('/api/admin', auth.rateLimit('admin', 300, 600000), requireAdmin);
 
-app.get('/api/admin/overview', (req, res) => res.json({ ...stats.overview(), demo: DEMO }));
+app.get('/api/admin/overview', (req, res) => res.json({ ...stats.overview(), village: village.adminStats(), demo: DEMO }));
+app.put('/api/admin/village/goal', (req, res) => {
+  if (!village.setWeeklyGoal(req.body && req.body.goal)) return res.status(400).json({ error: 'Мақсат 10-нан үлкен бүтін сан болуы керек.' });
+  res.json({ ok: true, goal: village.goalInfo() });
+});
 app.get('/api/admin/users', (req, res) => res.json(stats.users({ q: req.query.q, sort: req.query.sort, page: req.query.page })));
 app.get('/api/admin/users/:id', (req, res) => {
   const u = stats.user(req.params.id);
   if (!u) return res.status(404).json({ error: 'Табылмады' });
-  res.json(u);
+  res.json({ ...u, village: village.userVillage(u.id) });
 });
 app.delete('/api/admin/users/:id', (req, res) => {
   if (!stats.deleteUser(req.params.id)) return res.status(404).json({ error: 'Табылмады' });

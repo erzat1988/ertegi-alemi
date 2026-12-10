@@ -108,10 +108,51 @@
           ${o.hardQuestions.length ? `<ol class="mini">${o.hardQuestions.map((s) => `<li><button class="link-btn" data-story="${esc(s.id)}">${esc(s.title)}</button><span>тест ${s.testPct}% · ${s.tries} рет</span></li>`).join('')}</ol>` : '<p class="muted">Кемінде 3 рет тапсырылған ертегі әлі жоқ.</p>'}
         </section>
       </div>
+      ${villageBlock(o.village)}
       <h2 class="section-title">Соңғы нәтижелер</h2>
       ${attemptsTable(o.recent, true)}`;
     bindUserLinks();
+    bindGoal();
     root.querySelectorAll('[data-story]').forEach((b) => b.onclick = () => { tab = 'stories'; openStory(b.dataset.story); });
+  }
+
+  // Ертегі ауылы: ою, үйлер, апталық мақсат
+  function villageBlock(v) {
+    if (!v) return '';
+    const g = v.goal, pct = Math.min(100, Math.round((g.pages / g.goal) * 100));
+    return `
+      <h2 class="section-title">Ертегі ауылы</h2>
+      <div class="village-goal">
+        <div><b>Осы аптаның мақсаты: ${g.pages} / ${g.goal} бет</b> ${g.reached ? '<span class="tag ok">Той болды</span>' : ''}</div>
+        <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${g.goal}" aria-valuenow="${Math.min(g.pages, g.goal)}" aria-label="Апталық мақсат"><span style="width:${pct}%"></span></div>
+        <form id="goalForm" class="goal-form">
+          <label for="goalInput">Апталық мақсат (бет)</label>
+          <input id="goalInput" type="number" inputmode="numeric" min="10" max="1000000" step="1" value="${g.goal}" required>
+          <button class="btn btn-sm" type="submit">Сақтау</button>
+          <span class="muted" id="goalMsg" role="status"></span>
+        </form>
+        <p class="muted">Бүкіл ауыл бір аптада (дүйсенбіден бастап) осынша бет оқыса, бәйтерек жарқырап, ауылда той болады.</p>
+      </div>
+      <div class="stats stats-4">
+        <div class="stat"><b>${v.homes}</b><span>Үй тігілген</span></div>
+        <div class="stat"><b>${v.fullHomes}</b><span>Толық үй</span></div>
+        <div class="stat"><b>${v.earned}</b><span>Жиналған ою</span></div>
+        <div class="stat"><b>${v.spent}</b><span>Жұмсалған ою</span></div>
+        <div class="stat"><b>${v.invitesWeek}</b><span>Шақыру (апта)</span></div>
+        <div class="stat"><b>${v.visitsWeek}</b><span>Қонаққа бару (апта)</span></div>
+        <div class="stat"><b>${v.reactionsWeek}</b><span>Жылы сөз (апта)</span></div>
+        <div class="stat"><b>${v.blocks}</b><span>Бұғаттау</span></div>
+      </div>
+      ${v.celebrations.length ? `<h3 class="sub-title">Соңғы тойлар</h3><ol class="mini">${v.celebrations.map((c) => `<li><b>${fmtDate(c.weekStart).slice(0, 10)} аптасы</b><span>${c.pages} / ${c.goal} бет · той: ${fmtDate(c.reachedAt)}</span></li>`).join('')}</ol>` : ''}`;
+  }
+  function bindGoal() {
+    const f = $('goalForm'); if (!f) return;
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const goal = Number($('goalInput').value);
+      try { await api('/api/admin/village/goal', { method: 'PUT', json: { goal } }); $('goalMsg').textContent = 'Сақталды'; setTimeout(renderOverview, 700); }
+      catch (err) { $('goalMsg').textContent = err.message; }
+    };
   }
 
   let uq = '', usort = 'recent', upage = 1;
@@ -152,6 +193,7 @@
         <div class="stat"><b>${done.length}</b><span>Аяқталған ертегі</span></div>
         <div class="stat"><b>${reading.length}</b><span>Оқып жүр</span></div>
       </div>
+      ${u.village ? `<p class="muted">Ауылда: үйі ${u.village.level}/10 бөлік · ою ${u.village.balance} (барлығы ${u.village.earned}) · шақыру ${u.village.invitesSent} · бұғаттағандар ${u.village.blockedBy}</p>` : ''}
       ${reading.length ? `<h2 class="section-title">Оқып жүрген ертегілері</h2><ol class="mini">${reading.map((p) => `<li><b>${esc(p.title)}</b><span>${p.page}/${p.totalPages} бет · ${ago(p.updatedAt)}</span></li>`).join('')}</ol>` : ''}
       ${done.length ? `<h2 class="section-title">Ең жақсы нәтижелері</h2><ol class="mini">${done.map((p) => `<li><b>${esc(p.title)}</b><span>${p.bestPoints} ұпай · ${p.attempts} рет</span></li>`).join('')}</ol>` : ''}
       <h2 class="section-title">Барлық әрекеттері мен ауызша жауаптары</h2>
