@@ -349,10 +349,12 @@ function makeKid(color, hat) {
   return g;
 }
 
-function buildRoom(p) {
+function newRoom() {
   if (room) { homeScene.remove(room); room.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   room = new THREE.Group(); homeScene.add(room); homeClickables.length = 0; guests = [];
-  const has = (id) => hasPart(p, id), R = 5, H = 1.9, TOP = 3.7;
+}
+function roomShell(doorColor) {
+  const R = 5, H = 1.9, TOP = 3.7;
   const feltIn = soft('#E8D9BC'); feltIn.side = THREE.BackSide;
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true), feltIn); wall.position.y = H / 2; room.add(wall);
   const lt = latticeTex.clone(); lt.needsUpdate = true; lt.repeat.set(16, 1);
@@ -370,8 +372,13 @@ function buildRoom(p) {
   const sky = new THREE.Mesh(new THREE.CircleGeometry(0.86, 32), new THREE.MeshBasicMaterial({ color: '#CFE8F5' })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.15; room.add(sky);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 48), soft('#A47C55')); floor.rotation.x = -Math.PI / 2; room.add(floor);
   // Есік (оңтүстік жақта), оған қарама-қарсы — төр
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(p.door)); door.position.set(0, 0.8, R - 0.1); room.add(door);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(doorColor)); door.position.set(0, 0.8, R - 0.1); room.add(door);
   const dOrn = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), soft('#E9A93B')); dOrn.position.set(0, 1.0, R - 0.18); room.add(dOrn);
+}
+function buildRoom(p) {
+  newRoom();
+  const has = (id) => hasPart(p, id), R = 5, H = 1.9;
+  roomShell(p.door);
   // Кітап сөресі: оқыған ертегі саны
   const shelf = new THREE.Group(); shelf.position.set(-3.3, 0, -3.5); shelf.lookAt(0, 0, 0); room.add(shelf);
   const wood = soft('#8A5A3B');
@@ -632,6 +639,52 @@ function focusPlace(name) {
   focus(new THREE.Vector3(pos.x, phone ? p.focusY - 1.4 : p.focusY, pos.z), p.dist * (phone ? 1.15 : 1), dir);
 }
 
+
+// Ертегі үйі (кітапхана): қабырға бойы биік сөрелер, ортада ашық кітап
+function buildLibrary(info) {
+  newRoom(); roomShell('#2F6DB0');
+  const R = 5, wood = soft('#8A5A3B');
+  const total = info.total, done = info.done, reading = info.reading;
+  let k = 0;
+  const angles = [-2.55, -2.05, -1.57, -1.09, -0.59, 0.55, 2.59];
+  angles.forEach((a) => {
+    const sh = new THREE.Group(); sh.position.set(Math.cos(a) * (R - 0.55), 0, Math.sin(a) * (R - 0.55)); sh.lookAt(0, 0, 0); room.add(sh);
+    for (const y of [0.05, 0.5, 0.95, 1.4]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.05, 0.36), wood); b.position.y = y; sh.add(b); }
+    for (const x of [-0.62, 0.62]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.36), wood); b.position.set(x, 0.75, 0); sh.add(b); }
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) {
+      const i = k++; const h = 0.3 + ((i * 7) % 4) * 0.025;
+      // Оқылған кітаптың түбі алтын, оқылып жатқаны — бетбелгімен
+      const st = i < done ? 'done' : i < done + reading ? 'reading' : 'new';
+      const color = st === 'done' ? '#E9A93B' : BOOK_COLORS[i % BOOK_COLORS.length];
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.26), soft(color));
+      bk.position.set(-0.54 + col * 0.125, 0.08 + row * 0.45 + h / 2, 0); sh.add(bk);
+      if (st === 'reading') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.02), soft('#C4473A')); m.position.set(bk.position.x, bk.position.y + h / 2 + 0.04, 0.12); sh.add(m); }
+    }
+    sh.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(sh);
+  });
+  // Ортадағы жәшік-тұғыр мен үлкен ашық кітап
+  const stand = new THREE.Group(); room.add(stand);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.6, 8), soft('#6E4329')); base.position.y = 0.3; stand.add(base);
+  const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.08, 8), soft('#E9A93B')); trim.position.y = 0.6; stand.add(trim);
+  const bk = new THREE.Group(); bk.position.y = 0.7; bk.rotation.y = 0.0; stand.add(bk);
+  for (const sx of [-1, 1]) { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.66), soft('#FFFDF8')); pg.position.x = sx * 0.25; pg.rotation.z = -sx * 0.1; bk.add(pg); }
+  const cov = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 0.72), soft('#C4473A')); cov.position.y = -0.04; bk.add(cov);
+  stand.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(stand);
+  // Текемет
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(3.0, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#2F6DB0', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug);
+  room.userData = { treats: new THREE.Group() };
+}
+function enterLibrary(info) {
+  inside = { library: true };
+  savedView = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, minP: controls.minPolarAngle, maxP: controls.maxPolarAngle };
+  buildLibrary(info);
+  fly = null; controls.autoRotate = false;
+  controls.minDistance = 1.5; controls.maxDistance = 6; controls.minPolarAngle = 0.15; controls.maxPolarAngle = 1.45;
+  const ph = innerWidth < innerHeight;
+  controls.target.set(0, ph ? 0.35 : 0.9, -4.2); camera.position.set(0, ph ? 1.25 : 1.45, ph ? 3.4 : 4.1);
+  resize();
+}
+
 // ------------------------------------------------------------ Үйдің ішіне кіру
 function enterHome(h) {
   inside = h;
@@ -766,7 +819,7 @@ export function start(h) {
   });
 }
 export const view = {
-  placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, exitHome, floatText, party, replay,
+  placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
 if (location.hash === '#debug') window.__aul = { camera, controls, animals, eagle };

@@ -160,12 +160,13 @@ $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') close
 const coverArt = (s) => (s.cover ? `url(${s.cover})` : '');
 const SCENE_BG = { steppe: 'linear-gradient(160deg,#F6D27A,#8DBF8F)', forest: 'linear-gradient(160deg,#A8D5AC,#4F8A5B)', mountain: 'linear-gradient(160deg,#CFE8F5,#A9A2B8)',
   lake: 'linear-gradient(160deg,#CFE8F5,#7FB4C9)', village: 'linear-gradient(160deg,#F7E3C4,#E9A93B)', night: 'linear-gradient(160deg,#2A2F5C,#4A5078)', desert: 'linear-gradient(160deg,#F6D27A,#C98A4B)' };
-function openLibrary(filter = 'all') {
-  openSheet('Ертегі үйі', (box) => {
+// Ертегі үйі: 3D ашылса — кітапхананың ішіне кіреміз, тізім төменгі тақтада
+let inLibrary = false;
+function libraryList(box, filter, again) {
     box.append(el('p', 'note', `${STORIES.length} ертегі. Бір ертегіден 100 оюға дейін жинайсың.`));
     const f = el('div', 'filters', null, { role: 'group', 'aria-label': 'Сүзгі' });
     [['all', 'Барлығы'], ['reading', 'Оқып жүрмін'], ['7–9 жас', '7–9 жас'], ['9–11 жас', '9–11 жас'], ['new', 'Жаңа']].forEach(([k, t]) => {
-      f.append(el('button', null, t, { 'aria-pressed': String(filter === k), on: () => { closeSheet(); openLibrary(k); } }));
+      f.append(el('button', null, t, { 'aria-pressed': String(filter === k), on: () => again(k) }));
     });
     box.append(f);
     const grid = el('div', 'covers');
@@ -174,7 +175,7 @@ function openLibrary(filter = 'all') {
       if (filter === 'reading' && !(p && !p.done)) continue;
       if (filter === 'new' && p) continue;
       if (filter.includes('жас') && s.age !== filter) continue;
-      const c = el('button', 'cover', null, { on: () => { closeSheet(); openReader(s.id, p && !p.done ? p.page : 0); } });
+      const c = el('button', 'cover', null, { on: () => { leaveLibrary(); closeSheet(); openReader(s.id, p && !p.done ? p.page : 0); } });
       const art = el('div', 'art' + (s.cover ? '' : ' plain'), s.cover ? null : s.title.charAt(0), { 'aria-hidden': 'true' });
       art.style.backgroundImage = coverArt(s); if (!s.cover) art.style.background = SCENE_BG[s.scene] || SCENE_BG.steppe; c.append(art);
       c.append(el('b', null, s.title), el('small', null, `${s.age} · ${s.minutes} мин`));
@@ -185,9 +186,24 @@ function openLibrary(filter = 'all') {
     }
     if (!grid.children.length) grid.append(el('p', 'note', 'Бұл жерде әзірге ертегі жоқ.'));
     box.append(grid);
-  });
 }
-
+function openLibrary(filter = 'all') {
+  if (!view) { openSheet('Ертегі үйі', (box) => libraryList(box, filter, (k) => { closeSheet(); openLibrary(k); })); return; }
+  closeCard();
+  const vals = Object.values(S.progress);
+  if (!inLibrary) view.enterLibrary({ total: STORIES.length, done: vals.filter((p) => p.done).length, reading: vals.filter((p) => !p.done).length });
+  inLibrary = true;
+  document.body.classList.add('busy');
+  $('homeTop').hidden = false; $('homeBottom').hidden = false; $('homeBottom').classList.add('lib');
+  $('hTitle').textContent = 'Ертегі үйі';
+  $('hSub').textContent = 'Сөреден ертегі таңда';
+  const b = $('homeBottomIn'); b.textContent = '';
+  libraryList(b, filter, (k) => openLibrary(k));
+}
+function leaveLibrary() {
+  if (!inLibrary) return;
+  inLibrary = false; $('homeBottom').classList.remove('lib'); exitHome();
+}
 // ------------------------------------------------------------ Кітап
 let R = null; // { s, page }
 function openReader(id, page = 0) {
@@ -481,7 +497,7 @@ function enterHome(h) {
   if (view) view.enterHome(data);
 }
 function exitHome() { $('homeTop').hidden = true; $('homeBottom').hidden = true; document.body.classList.remove('busy'); if (view) view.exitHome(); }
-$('hExit').onclick = () => { exitHome(); guideDefault(); };
+$('hExit').onclick = () => { if (inLibrary) leaveLibrary(); else exitHome(); guideDefault(); };
 function openChest() {
   openSheet('Сандық: жетістіктерім', (box) => {
     const rows = el('div', 'rows');
@@ -544,8 +560,15 @@ function onPlace(name) {
   try {
     const mod = await import('./aul3d.js');
     view = mod.view;
-    await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf: openChest, onPlace, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
+    await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf: () => { if (inLibrary) { const g = document.querySelector('#homeBottomIn .covers'); if (g) g.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } else openChest(); }, onPlace, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
   } catch (e) { console.warn('3D ашылмады', e); view = null; }
+  if (!view) {
+    // 3D ашылмаған құрылғы: бос экран емес, түсінікті хабар мен жерлердің батырмалары
+    document.body.classList.add('no3d');
+    const m = el('div', 'ui no3d-note');
+    m.append(el('p', null, 'Бұл құрылғыда 3D ауыл ашылмады. Төмендегі батырмалар бәрібір жұмыс істейді: ертегі оқып, ою жинай бер!'));
+    document.body.append(m);
+  }
   setGrow(S.grow || 20);
   if (view) view.setLanterns(doneCount());
   drawOrn(false);

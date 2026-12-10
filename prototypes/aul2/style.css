@@ -204,3 +204,11 @@ body.quizing #top { visibility: visible; z-index: 7; }
 body.quizing #top .bar-top h1, body.quizing #top .goal-chip, body.quizing #top .demo { visibility: hidden; }
 body.quizing .quiz-in { max-height: calc(100vh - 96px); }
 .cover .art.plain { display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 900; color: rgba(255,255,255,.92); text-shadow: 0 2px 0 rgba(30,37,71,.25); }
+
+/* Ертегі үйінің іші: тізім төменгі тақтада, жоғарыда сөрелер көрініп тұрады */
+.home-bottom.lib > div { grid-auto-rows: max-content; max-height: 47vh; overflow-y: auto; overscroll-behavior: contain; }
+.home-bottom.lib .covers { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 400px) { .home-bottom.lib .covers { grid-template-columns: 1fr 1fr; } }
+body.no3d { background: linear-gradient(180deg, #CFE8F5 0%, #EAF4EC 55%, #A8D5AC 100%); }
+.no3d-note { top: 34%; left: 16px; right: 16px; display: flex; justify-content: center; }
+.no3d-note p { max-width: 380px; margin: 0; background: rgba(247,240,227,.95); border: 2px solid var(--line); border-radius: 18px; padding: 14px; font-weight: 800; text-align: center; line-height: 1.4; }
