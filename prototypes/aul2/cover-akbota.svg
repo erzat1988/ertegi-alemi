@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Ақбота мен Құлыншақ таудағы күміс бұлақтың жанында">
+  <defs>
+    <filter id="c" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="2.2" flood-color="#1f3a5f" flood-opacity=".2"/></filter>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4f7a"/><stop offset=".55" stop-color="#8fbfd6"/><stop offset="1" stop-color="#f6e2c8"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#g)"/>
+  <g fill="#fff8dc">
+    <circle cx="40" cy="24" r="2"/><circle cx="92" cy="14" r="1.6"/><circle cx="150" cy="30" r="2.2"/>
+    <circle cx="206" cy="12" r="1.6"/><circle cx="270" cy="26" r="2"/><circle cx="300" cy="10" r="1.4"/>
+  </g>
+  <path d="M120 40 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3z" fill="#fff3b0"/>
+  <!-- таулар -->
+  <g filter="url(#c)">
+    <path d="M-10 140 L60 60 L110 110 L170 44 L240 120 L280 84 L330 140Z" fill="#a9d2e2"/>
+    <path d="M170 44 L156 64 L166 60 L174 68 L182 61Z M60 60 L50 74 L58 71 L64 76 L70 72Z" fill="#fff"/>
+  </g>
+  <path d="M-10 168 Q80 120 170 150 Q250 124 330 160 V200 H-10Z" fill="#a8d9b0" filter="url(#c)"/>
+  <!-- бұлақ -->
+  <path d="M170 118 q-14 20 4 34 q20 14 -6 30 q-20 12 -10 22 h40 q-12 -12 8 -24 q26 -16 4 -34 q-16 -12 -10 -28z" fill="#dff3fa" filter="url(#c)"/>
+  <path d="M178 140 q8 8 0 16 M186 170 q-8 8 0 16" fill="none" stroke="#9fd6e8" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- ақ тастар -->
+  <g fill="#fffaf0" filter="url(#c)">
+    <ellipse cx="130" cy="186" rx="6" ry="3.6"/><ellipse cx="112" cy="176" rx="5" ry="3"/><ellipse cx="96" cy="168" rx="4.4" ry="2.8"/>
+  </g>
+  <!-- Ақбота -->
+  <g filter="url(#c)">
+    <path d="M44 180 v-22 M56 182 v-22 M80 182 v-22 M90 180 v-22" stroke="#e8d3b4" stroke-width="5" stroke-linecap="round"/>
+    <path d="M38 160 q0 -26 24 -26 q8 -14 18 0 q18 0 18 26 z" fill="#f3e2c7"/>
+    <path d="M96 146 q8 -22 6 -34" fill="none" stroke="#f3e2c7" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="108" cy="108" rx="13" ry="9" fill="#f3e2c7"/>
+    <path d="M99 99 l-2 -7 l6 4z" fill="#e8d3b4"/>
+  </g>
+  <circle cx="110" cy="105" r="2" fill="#12233b"/>
+  <!-- Құлыншақ -->
+  <g filter="url(#c)">
+    <path d="M226 182 v-24 M236 184 v-24 M258 184 v-24 M266 182 v-24" stroke="#9a6a4a" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M220 160 q0 -22 24 -22 h18 q14 0 12 22z" fill="#b5825c"/>
+    <path d="M226 146 q-12 -10 -14 -24" fill="none" stroke="#b5825c" stroke-width="9" stroke-linecap="round"/>
+    <path d="M200 118 q4 -12 18 -10 q6 4 2 14 q-10 6 -20 -4z" fill="#b5825c"/>
+    <path d="M216 108 q10 4 14 24 q-8 -6 -12 -10z" fill="#6b4630"/>
+    <path d="M274 146 q14 6 10 24" fill="none" stroke="#6b4630" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <circle cx="206" cy="114" r="1.8" fill="#12233b"/>
+</svg>

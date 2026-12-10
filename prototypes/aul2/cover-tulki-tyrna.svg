@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Түлкі мен тырна дастарқан басында">
+  <defs>
+    <filter id="c" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="2.2" flood-color="#1f3a5f" flood-opacity=".2"/></filter>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde3cf"/><stop offset="1" stop-color="#fbf3e6"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#g)"/>
+  <!-- қамыс пен орман -->
+  <g filter="url(#c)">
+    <path d="M0 120 Q60 90 120 112 Q200 80 320 116 V200 H0Z" fill="#b9e0c1"/>
+    <path d="M10 118 l12 -40 l12 40z M250 108 l14 -46 l14 46z M284 112 l11 -34 l11 34z" fill="#6cb58f"/>
+  </g>
+  <!-- дастарқан -->
+  <ellipse cx="160" cy="172" rx="120" ry="20" fill="#e07a5f" filter="url(#c)"/>
+  <ellipse cx="160" cy="170" rx="110" ry="15" fill="#f4a582"/>
+  <path d="M70 172 q10 -6 20 0 q10 6 20 0 M210 172 q10 -6 20 0 q10 6 20 0" fill="none" stroke="#fffaf0" stroke-width="2.4"/>
+  <!-- тәрелке мен құмыра -->
+  <ellipse cx="128" cy="166" rx="26" ry="6" fill="#fffaf0" filter="url(#c)"/>
+  <ellipse cx="128" cy="164" rx="16" ry="3" fill="#f2d08a"/>
+  <g filter="url(#c)">
+    <path d="M188 168 q-12 -2 -10 -20 q2 -10 8 -14 v-26 h8 v26 q6 4 8 14 q2 18 -10 20z" fill="#7cc4d8"/>
+    <rect x="184" y="104" width="14" height="5" rx="2" fill="#1f3a5f"/>
+  </g>
+  <!-- түлкі -->
+  <g filter="url(#c)">
+    <path d="M40 160 q-34 -6 -26 -40 q10 22 34 22z" fill="#e98a4f"/>
+    <path d="M14 122 q-4 -10 4 -16 q2 10 10 14z" fill="#fffaf0"/>
+    <path d="M44 166 q-6 -40 18 -50 q24 8 22 50z" fill="#e98a4f"/>
+    <path d="M56 166 q-2 -24 8 -30 q10 8 8 30z" fill="#fffaf0"/>
+    <path d="M42 96 l6 -26 l14 18z M86 96 l-6 -26 l-14 18z" fill="#d9733b"/>
+    <path d="M38 96 q26 -20 52 0 q-4 22 -26 30 q-22 -8 -26 -30z" fill="#e98a4f"/>
+    <path d="M44 104 q8 6 20 20 q-14 -2 -20 -20z M84 104 q-8 6 -20 20 q14 -2 20 -20z" fill="#fffaf0"/>
+  </g>
+  <circle cx="55" cy="104" r="2.6" fill="#12233b"/>
+  <circle cx="73" cy="104" r="2.6" fill="#12233b"/>
+  <circle cx="64" cy="122" r="3" fill="#12233b"/>
+  <!-- тырна -->
+  <g filter="url(#c)">
+    <path d="M236 156 l-4 -36 M250 156 l2 -36" stroke="#1f3a5f" stroke-width="3" stroke-linecap="round"/>
+    <path d="M214 120 q20 -34 60 -16 q10 10 -4 22 q-30 10 -56 -6z" fill="#f4f7fb"/>
+    <path d="M262 106 q20 6 14 22 q-8 -4 -24 -14z" fill="#1f3a5f"/>
+    <path d="M226 112 q-4 -30 2 -54" fill="none" stroke="#f4f7fb" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="228" cy="54" r="9" fill="#f4f7fb"/>
+    <circle cx="228" cy="48" r="4" fill="#e05a4f"/>
+    <path d="M220 56 L186 70 L220 60z" fill="#f2b84b"/>
+  </g>
+  <circle cx="225" cy="54" r="1.8" fill="#12233b"/>
+</svg>

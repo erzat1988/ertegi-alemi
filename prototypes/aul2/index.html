@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BFDCE8">
+<title>Ертегі ауылы: бәрі ауылдың ішінде (нұсқа)</title>
+<link rel="icon" href="swallow.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="Ертегі ауылы: ортада бәйтерек, айналасында ертегі үйі, ойын алаңы, құрмет төбесі және балалардың киіз үйлері"></canvas>
+<div class="ui loading" id="loading"><div><img src="swallow.svg" alt="" width="72" height="72"><p>Ауыл жүктеліп жатыр…</p></div></div>
+
+<div class="ui top" id="top">
+  <div class="bar-top">
+    <button class="orn" id="orn" aria-label="Менің оюым"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c2 3 5 3 6 6-3 0-4 2-4 4 0-2-1-4-2-4s-2 2-2 4c0-2-1-4-4-4 1-3 4-3 6-6z M12 22c-2-3-5-3-6-6 3 0 4-2 4-4 0 2 1 4 2 4s2-2 2-4c0 2 1 4 4 4-1 3-4 3-6 6z" fill="currentColor"/></svg><b id="ornNum">0</b><span>ою</span></button>
+    <h1>Ертегі ауылы</h1>
+    <button class="goal-chip" id="goalChip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-8 M12 14c-5 0-8-3-8-6a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 3-3 6-8 6z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="goalNum">0/300</span></button>
+  </div>
+  <div class="demo" role="group" aria-label="Нұсқа: ауылда қанша бала">
+    <span>Нұсқа: ауылда</span>
+    <button data-grow="20" aria-pressed="true">20</button><button data-grow="60" aria-pressed="false">60</button><button data-grow="100" aria-pressed="false">100</button>
+    <span>бала</span>
+  </div>
+</div>
+
+<div class="ui guide" id="guide" role="status" aria-live="polite">
+  <img src="swallow.svg" alt="" width="54" height="54">
+  <p id="guideText"></p>
+  <button id="guideClose" aria-label="Жабу">×</button>
+</div>
+
+<div class="ui bottom" id="dock">
+  <nav class="dock" aria-label="Ауылдағы жерлер">
+    <button id="dLib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>Ертегі үйі</button>
+    <button id="dHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19 Q12 2 21 19Z M10 19v-5h4v5"/></svg>Менің үйім</button>
+    <button id="dGames"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="12" rx="7" ry="4.5"/><path d="M8 12h8"/></svg>Ойындар</button>
+    <button id="dHonor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 21V4 M6 4h11l-3 4 3 4H6"/></svg>Құрмет</button>
+  </nav>
+</div>
+
+<div class="ui card" id="card" role="dialog" aria-modal="false" aria-labelledby="cName" aria-hidden="true">
+  <div class="card-in" id="cardIn"></div>
+</div>
+
+<div class="ui home-top" id="homeTop" hidden>
+  <div><div><h2 id="hTitle">Үй</h2><small id="hSub"></small></div><button class="btn-line" id="hExit">Ауылға шығу</button></div>
+</div>
+<div class="ui home-bottom" id="homeBottom" hidden><div id="homeBottomIn"></div></div>
+
+<div class="ui sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-in" id="sheetIn"></div>
+</div>
+
+<!-- Кітап: ауылдың үстінде ашылады -->
+<div class="ui reader" id="reader" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="r-top">
+    <button class="close" id="rClose" aria-label="Ауылға қайту">←</button>
+    <div class="r-title"><h2 id="rTitle"></h2><small id="rSub"></small></div>
+    <div class="r-font"><button id="fMinus" aria-label="Әріпті кішірейту">A−</button><button id="fPlus" aria-label="Әріпті үлкейту">A+</button></div>
+  </div>
+  <div class="r-progress" aria-hidden="true"><span id="rBar"></span></div>
+  <article class="r-page" id="rPage" tabindex="-1"><div class="r-art" id="rArt"></div><p id="rText"></p></article>
+  <div class="r-nav">
+    <button class="btn-line" id="rPrev">← Артқа</button>
+    <span id="rNum"></span>
+    <button class="btn-main" id="rNext">Келесі →</button>
+  </div>
+</div>
+
+<!-- Қарлығаштың сұрақтары, ауызша жауап, нәтиже -->
+<div class="ui quiz" id="quiz" hidden role="dialog" aria-modal="true" aria-labelledby="qTitle">
+  <div class="quiz-in" id="quizIn"></div>
+</div>
+
+<!-- Асық ату ойыны -->
+<div class="ui game" id="game" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="game-in" id="gameIn"></div>
+</div>
+
+<div class="ui toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
