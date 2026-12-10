@@ -1,4 +1,4 @@
-// Ертегі ауылы: ою жинау, үй тұрғызу, апталық мақсат пен той, шақыру, қонаққа бару,
+// Ертегі ауылы: ою (= ұпай) жинау, үй тұрғызу (әшекейді таңдау, ойындар ашылады), апталық мақсат пен той, шақыру, қонаққа бару,
 // жылы сөз, бұғаттау және 3D / тізім түріндегі бет.
 // Сервер іске қосулы болуы керек: ADMIN_TOKEN=... DB_FILE=... npm start
 const { chromium } = require('playwright');
@@ -50,31 +50,36 @@ async function readStory(call, sid) {
   const nameA = await register(A); await register(Bk); await register(C);
   const ids = (await A('GET', '/api/stories?size=20')).j.items.map((x) => x.id).slice(0, 8);
 
-  // --- Ою: беттер, нәтиже, қайта оқу
+  // --- Ою = ұпай: беттер ою бермейді (тек апталық мақсатқа), нәтиже ою береді, қайта оқу — тек айырмасы
   const v0 = (await A('GET', '/api/village')).j;
   const goal = v0.goal.pages + 12;
   assert((await A('PUT', '/api/admin/village/goal', { goal }, true)).status === 200, 'admin sets weekly goal');
   assert((await A('PUT', '/api/admin/village/goal', { goal: 3 }, true)).status === 400, 'too small goal rejected');
   const r1 = await readStory(A, ids[0]);
-  assert(r1.pageOrn === r1.pages, `page ою = pages (${r1.pageOrn}/${r1.pages})`);
-  assert(r1.resultOrn >= 9, `result ою for 3 correct answers + finish (${r1.resultOrn})`);
+  assert(r1.pageOrn === 0, 'pages give no ою');
+  assert(r1.resultOrn === 60 && r1.balance === 60, `demo result: 45 test + 15 reading = 60 ою (${r1.resultOrn})`);
   const again = await readStory(A, ids[0]);
-  assert(again.pageOrn === 0 && again.resultOrn === 0, 're-reading gives no new ою');
+  assert(again.resultOrn === 0 && again.balance === 60, 're-reading with the same result gives no new ою');
+  const g0 = (await A('GET', '/api/village')).j.goal.pages;
   const pages1 = (await A('GET', '/api/stories/' + ids[1])).j.pages.length;
-  const jump = await A('PUT', '/api/progress/' + ids[1], { page: 999 });
-  const jump2 = await A('PUT', '/api/progress/' + ids[1], { page: 999 });
-  assert(jump.j.ornaments < pages1 && jump2.j.ornaments === 0, `page beyond the story is capped (${jump.j.ornaments} < ${pages1}, then 0)`);
-  assert((await A('PUT', '/api/progress/no-such-story', { page: 1 })).status === 404, 'unknown story gives no ою');
-  ok('ою: беттер, нәтиже, қайта оқу');
+  await A('PUT', '/api/progress/' + ids[1], { page: 999 }); await A('PUT', '/api/progress/' + ids[1], { page: 999 });
+  const g1 = (await A('GET', '/api/village')).j.goal.pages;
+  assert(g1 - g0 < pages1, `page beyond the story is capped for the goal (${g1 - g0} < ${pages1})`);
+  assert((await A('PUT', '/api/progress/no-such-story', { page: 1 })).status === 404, 'unknown story');
+  ok('ою = ұпай: нәтиже 60, қайта оқу 0, беттер тек мақсатқа');
 
-  // --- Үй бөліктері
+  // --- Үй бөліктері: ретпен, әшекейлерді бала таңдайды, әр бөлік бір ойын ашады
   let v = (await A('GET', '/api/village')).j;
-  assert(v.me.level === 0 && v.me.next.name === 'кереге', 'starts with no parts');
+  assert(v.me.level === 0 && v.me.buildable.join() === 'kerege' && v.me.games.join() === 'asyq', 'starts with no parts, 1 game');
+  assert((await A('POST', '/api/village/buy', { part: 'tekemet' })).status === 400, 'decor before structure refused');
   for (const sid of ids.slice(1)) await readStory(A, sid);
   let level = 0;
   for (;;) { const r = await A('POST', '/api/village/buy'); if (r.status !== 200) { assert(['not_enough', 'done'].includes(r.j.code), 'buy stops: ' + r.j.error); break; } level = r.j.level; }
-  assert(level >= 4, `A has туырлық after 8 stories (level ${level})`);
-  ok('үй бөліктері: деңгей', level);
+  v = (await A('GET', '/api/village')).j;
+  assert(level === 5 && v.me.balance === 10, `8 stories = 480 ою → кереге…есік (level ${level}, left ${v.me.balance})`);
+  assert(v.me.buildable.length === 4 && !v.me.buildable.includes('tutin'), 'decor choice: 4 options, түтін last');
+  assert(v.me.games.length === 6, 'six games open');
+  ok('үй бөліктері: 5 бөлік, 6 ойын, әшекейді таңдау');
 
   // --- Апталық мақсат пен той
   v = (await A('GET', '/api/village')).j;
@@ -86,14 +91,16 @@ async function readStory(call, sid) {
   const idB = (await Bk('GET', '/api/village')).j.me.id, idC = (await C('GET', '/api/village')).j.me.id;
   assert((await Bk('POST', '/api/village/invite', { to: [v.me.id] })).status === 400, 'B without туырлық cannot invite');
   assert((await A('POST', '/api/village/invite', { to: [idB] })).status === 200, 'A invites B');
-  assert((await A('POST', '/api/village/react', { to: idB, phrase: 0 })).status === 200, 'A sends a phrase');
+  assert((await A('POST', '/api/village/react', { to: idB, phrase: 15 })).status === 400, 'story phrase needs a story');
+  const sp = await A('POST', '/api/village/react', { to: idB, phrase: 15, story: ids[0] });
+  assert(sp.status === 200 && sp.j.text.includes('«'), 'A sends a story phrase: ' + sp.j.text);
   assert((await A('POST', '/api/village/react', { to: idB, phrase: 0 })).status === 400, 'cooldown between phrases');
   assert((await A('POST', '/api/village/react', { to: idB, phrase: 99 })).status === 400, 'only preset phrases');
   assert((await C('POST', '/api/village/block', { id: v.me.id })).status === 200, 'C blocks A');
   assert((await A('POST', '/api/village/react', { to: idC, phrase: 1 })).status === 400, 'blocked: A cannot write to C');
   assert((await A('GET', '/api/village/homes/' + idC)).status === 404, 'blocked: A cannot open C home');
   assert((await client()('GET', '/api/village')).status === 401, 'village needs login');
-  ok('шақыру, жылы сөз, бұғаттау');
+  ok('шақыру, жылы сөз (ертегі туралы да), бұғаттау');
   for (const sid of ids.slice(0, 2)) await readStory(Bk, sid); // B кереге алатындай ою жинайды
 
   // --- Бет: B шақыруды қабылдап, A үйіне барады
@@ -108,22 +115,26 @@ async function readStory(call, sid) {
   const b = await open(Bk);
   await b.page.goto(BASE + '/aul.html');
   await b.page.waitForSelector('#loading', { state: 'hidden', timeout: 30000 });
-  await b.page.waitForSelector('#askSheet:not([hidden])');
-  assert((await b.page.textContent('#askTitle')).includes(nameA.replace(/ \d+$/, '')), 'B sees the invite');
-  await b.page.click('#askYes');
+  await b.page.waitForSelector('#sheet:not([hidden]) #sheetTitle');
+  assert((await b.page.textContent('#sheetTitle')).includes(nameA.replace(/ \d+$/, '')), 'B sees the invite');
+  await b.page.click('#sheetIn button:has-text("Барамын!")');
   await b.page.waitForSelector('#homeTop:not([hidden])');
   assert((await b.page.textContent('#hSub')).startsWith('8 кітап'), 'inside A home: 8 books');
-  await b.page.click('#hBooks2');
-  assert((await b.page.locator('#infoList li').count()) === 8, 'A shelf lists 8 stories');
-  await b.page.click('#infoClose');
-  await b.page.click('#hReacts button >> nth=0');
+  await b.page.click('#homeBottomIn button:has-text("Кітап сөресі")');
+  await b.page.waitForSelector('#sheetIn .list li');
+  assert((await b.page.locator('#sheetIn .list li').count()) === 8, 'A shelf lists 8 stories');
+  await b.page.click('#sheetIn button:has-text("Жылы сөз айту")');
+  await b.page.waitForSelector('#sheetIn .phr-group');
+  assert((await b.page.locator('#sheetIn .phr-group').count()) === 5, 'five phrase groups');
+  await b.page.click('#sheetIn .reacts button >> nth=0');
   // хабарлар кезекпен шығады: алдымен A-ның сөзі, сосын «Жіберілді»
-  await b.page.waitForFunction(() => document.getElementById('toast').textContent.includes('Жіберілді'), null, { timeout: 12000 });
+  await b.page.waitForFunction(() => document.getElementById('toast').textContent.includes('Жіберілді'), null, { timeout: 15000 });
   await b.page.click('#hExit');
-  await b.page.click('#goMe'); await b.page.waitForSelector('#card.open');
-  const before = await b.page.textContent('#balance');
-  await b.page.click('#cBuy'); await b.page.waitForTimeout(500);
-  assert((await b.page.textContent('#cParts')) === '1/10' && before !== await b.page.textContent('#balance'), 'B builds кереге from the card');
+  await b.page.click('#dHome'); await b.page.waitForSelector('#card.open');
+  const before = await b.page.textContent('#ornNum');
+  await b.page.click('#cardIn .btn-main:has-text("Кереге орнату")');
+  await b.page.waitForFunction((x) => document.getElementById('ornNum').textContent !== x, before);
+  assert((await b.page.locator('#cardIn .part.on').count()) === 1, 'B builds кереге from the card');
   assert(await b.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal scroll at 390px');
   assert(!b.errs.length, 'no console errors: ' + b.errs.join(' | '));
   ok('бет: шақыру → қонақ → сөре → жылы сөз → кереге');
@@ -136,8 +147,13 @@ async function readStory(call, sid) {
   });
   await c.page.goto(BASE + '/aul.html');
   await c.page.waitForSelector('#loading', { state: 'hidden', timeout: 30000 });
-  assert(await c.page.isVisible('#flat') && (await c.page.locator('#flatList li').count()) >= 2, 'list of homes without WebGL');
-  assert(!(await c.page.textContent('#flatList')).includes(nameA), 'blocked child is hidden from C');
+  assert(await c.page.isVisible('.no3d-note'), 'message without WebGL');
+  await c.page.click('.no3d-note button');
+  await c.page.waitForSelector('#sheetIn .pick');
+  assert((await c.page.locator('#sheetIn .pick').count()) >= 1, 'list of homes without WebGL');
+  assert(!(await c.page.textContent('#sheetIn')).includes(nameA), 'blocked child is hidden from C');
+  await c.page.click('#sheetIn .close');
+  await c.page.click('#dLib'); await c.page.waitForSelector('#sheet:not([hidden]) .cover');
   assert(!c.errs.length, 'no console errors (flat): ' + c.errs.join(' | '));
   ok('3D жоқ құрылғыда тізім, бұғатталған бала көрінбейді');
   await browser.close();

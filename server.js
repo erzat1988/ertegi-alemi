@@ -302,16 +302,16 @@ app.get('/api/village', (req, res) => {
   res.json(v);
 });
 const vres = (res, r) => (r && r.error ? res.status(400).json(r) : res.json(r));
-app.post('/api/village/buy', (req, res) => vres(res, village.buyNext(req.user.id)));
+app.post('/api/village/buy', (req, res) => vres(res, village.buy(req.user.id, req.body && typeof req.body.part === 'string' ? req.body.part : null)));
 app.get('/api/village/homes/:id', (req, res) => {
   const h = village.home(req.params.id, req.user.id);
   if (!h) return res.status(404).json({ error: 'Үй табылмады.' });
-  if (!h.me && h.level >= 4) village.visit(req.user.id, h.id);
+  if (!h.me && h.parts.includes('tuyrlyq')) village.visit(req.user.id, h.id);
   res.json(h);
 });
 app.post('/api/village/invite', (req, res) => vres(res, village.invite(req.user.id, req.body && req.body.to)));
 app.post('/api/village/invites/:id', (req, res) => vres(res, village.answerInvite(req.user.id, req.params.id, Boolean(req.body && req.body.accept))));
-app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id, req.body && req.body.to, req.body && req.body.phrase)));
+app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id, req.body && req.body.to, req.body && req.body.phrase, req.body && req.body.story)));
 app.post('/api/village/block', (req, res) => vres(res, village.block(req.user.id, req.body && req.body.id)));
 
 // ------------------------------------------------------------------ Әкімші (редактор)

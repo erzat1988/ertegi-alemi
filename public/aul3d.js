@@ -5,8 +5,11 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Үйлер екі шеңберде тұрады; гүлдер мен төбешіктер үйлердің орнына түспейді
-const RINGS = [9.5, 14.5];
-const nearRing = (r) => RINGS.some((R) => Math.abs(r - R) < 1.9);
+const RINGS = [9.5, 14.5, 19.2];
+const LANTERN_R = 7.4;
+const nearRing = (r) => [...RINGS, LANTERN_R].some((R) => Math.abs(r - R) < 1.9);
+const PART_IDS = ['kerege', 'uyq', 'shanyraq', 'tuyrlyq', 'esik', 'baskur', 'tekemet', 'sandyq', 'dombyra', 'tutin'];
+const hasPart = (p, id) => (p.parts ? p.parts.includes(id) : PART_IDS.indexOf(id) < p.level);
 const short = (n) => String(n).replace(/ \d+$/, '');
 const BOOK_COLORS = ['#C4473A', '#2F6DB0', '#4F8A5B', '#E9A93B', '#8E2E25', '#1E2547'];
 
@@ -23,7 +26,7 @@ const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 const controls = new OrbitControls(camera, canvas);
 controls.enablePan = false;
 controls.enableDamping = !reduce;
-controls.minDistance = 9; controls.maxDistance = 46;
+controls.minDistance = 9; controls.maxDistance = 60;
 controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.32;
 controls.target.set(0, 1.6, 0);
 camera.position.set(0, 17, 30);
@@ -51,6 +54,7 @@ const lake = new THREE.Mesh(new THREE.CircleGeometry(3.6, 28), M.river);
 lake.rotation.x = -Math.PI / 2; lake.scale.set(0.7, 0.7, 1); lake.position.set(-16.4, 0.03, 12.3); scene.add(lake);
 // Тау етегі: аралдың бір жағындағы таулар
 for (let i = 0; i < 9; i++) {
+  if (i === 4) continue; // ортасында — құрмет төбесі
   const a = Math.PI * 1.12 + (i / 8) * Math.PI * 0.76, r = 21.2 + (i % 2) * 1.0;
   const h = 4.2 + ((i * 5) % 4) * 1.1, rad = 2.6 + (i % 3) * 0.5;
   const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), M.rock);
@@ -123,9 +127,9 @@ const smokes = [];
 
 function makeYurt(p) {
   const g = new THREE.Group();
-  const L = p.level, R = 1.25, H = 0.95;
-  if (L >= 1 && L < 4) { const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true), latticeMat); w.position.y = H / 2; g.add(w); }
-  if (L >= 2 && L < 4) {
+  const has = (id) => hasPart(p, id), R = 1.25, H = 0.95;
+  if (has('kerege') && !has('tuyrlyq')) { const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true), latticeMat); w.position.y = H / 2; g.add(w); }
+  if (has('uyq') && !has('tuyrlyq')) {
     const up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
@@ -138,18 +142,18 @@ function makeYurt(p) {
       g.add(pole);
     }
   }
-  if (L >= 3) { const sh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 6, 16), M.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.78; g.add(sh); }
-  if (L >= 4) {
+  if (has('shanyraq')) { const sh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 6, 16), M.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.78; g.add(sh); }
+  if (has('tuyrlyq')) {
     const felt = mat(p.felt);
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24), felt); wall.position.y = H / 2; g.add(wall);
     const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.3, R + 0.08, 0.8, 24), felt); roof.position.y = H + 0.4; g.add(roof);
   }
-  if (L >= 5) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.12), mat(p.door)); d.position.set(0, 0.36, R - 0.02); g.add(d); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M.gold); o.position.set(0, 0.42, R + 0.06); g.add(o); }
-  if (L >= 6) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 24, 1, true), M.red); band.position.y = H - 0.1; g.add(band); }
-  if (L >= 7) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20), M.gold); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.75); g.add(rug); const r2 = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 20), M.red); r2.rotation.x = -Math.PI / 2; r2.position.set(0, 0.05, R + 0.75); g.add(r2); }
-  if (L >= 8) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.38, 0.38), M.woodDark); ch.position.set(R + 0.55, 0.19, 0.5); g.add(ch); const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), M.gold); lid.position.set(R + 0.55, 0.4, 0.5); g.add(lid); }
-  if (L >= 9) { const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#B5763F')); body.scale.set(0.8, 1, 0.4); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 4), M.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck); }
-  if (L >= 10) for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(smokeGeo, smokeMat); s.userData.phase = i / 3; s.userData.base = H + 0.9; g.add(s); smokes.push(s); }
+  if (has('esik')) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.12), mat(p.door)); d.position.set(0, 0.36, R - 0.02); g.add(d); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M.gold); o.position.set(0, 0.42, R + 0.06); g.add(o); }
+  if (has('baskur')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 24, 1, true), M.red); band.position.y = H - 0.1; g.add(band); }
+  if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), M.gold); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.75); g.add(rug); const r2 = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.33, 20), M.red); r2.rotation.x = -Math.PI / 2; r2.position.set(0, 0.05, R + 0.75); g.add(r2); }
+  if (has('sandyq')) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.38, 0.38), M.woodDark); ch.position.set(R + 0.55, 0.19, 0.5); g.add(ch); const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), M.gold); lid.position.set(R + 0.55, 0.4, 0.5); g.add(lid); }
+  if (has('dombyra')) { const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#B5763F')); body.scale.set(0.8, 1, 0.4); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 4), M.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck); }
+  if (has('tutin')) for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(smokeGeo, smokeMat); s.userData.phase = i / 3; s.userData.base = H + 0.9; g.add(s); smokes.push(s); }
   return g;
 }
 
@@ -158,9 +162,10 @@ function makeLabel(text, me) {
   const font = '800 44px Nunito, system-ui, sans-serif';
   g.font = font; const w = Math.ceil(g.measureText(text).width) + 48;
   c.width = w; c.height = 76; g.font = font;
-  g.fillStyle = me ? '#C4473A' : 'rgba(255,255,255,0.95)';
+  // me: баланың өз үйі (қызыл), 'place': ауылдың жерлері (алтын), басқалар — ақ
+  g.fillStyle = me === 'place' ? '#E9A93B' : me ? '#C4473A' : 'rgba(255,255,255,0.95)';
   g.beginPath(); g.roundRect(2, 2, w - 4, 72, 36); g.fill();
-  g.fillStyle = me ? '#FFFFFF' : '#1E2547'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, w / 2, 40);
+  g.fillStyle = me && me !== 'place' ? '#FFFFFF' : '#1E2547'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, w / 2, 40);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
   s.renderOrder = 10; s.scale.set((w / 76) * 0.55, 0.55, 1); return s;
@@ -271,7 +276,7 @@ const animals = [];
 [['#8A5A3B', '#3B2A22', true, 12, 0], ['#3B2A22', '#1E1612', false, 12, 0.3], ['#F2E6CF', '#B9A27E', false, 12, 2.6]].forEach(([c, mn, sd, r, off]) => {
   const h = makeHorse(c, mn, sd); scene.add(h.g); animals.push({ ...h, r, off, speed: 0.05, kind: 'walk' });
 });
-const camel = makeCamel(); scene.add(camel.g); animals.push({ ...camel, r: 17.4, off: 4.1, speed: -0.03, kind: 'walk' });
+const camel = makeCamel(); scene.add(camel.g); animals.push({ ...camel, r: 22.2, off: 4.1, speed: -0.03, kind: 'walk' });
 for (let i = 0; i < 9; i++) {
   const sh = makeSheep();
   const a = -2.2 + (i % 5) * 0.14, r = 5.2 + Math.floor(i / 5) * 0.9 + (i % 2) * 0.3;
@@ -344,10 +349,12 @@ function makeKid(color, hat) {
   return g;
 }
 
-function buildRoom(p) {
+function newRoom() {
   if (room) { homeScene.remove(room); room.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   room = new THREE.Group(); homeScene.add(room); homeClickables.length = 0; guests = [];
-  const L = p.level, R = 5, H = 1.9, TOP = 3.7;
+}
+function roomShell(doorColor) {
+  const R = 5, H = 1.9, TOP = 3.7;
   const feltIn = soft('#E8D9BC'); feltIn.side = THREE.BackSide;
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true), feltIn); wall.position.y = H / 2; room.add(wall);
   const lt = latticeTex.clone(); lt.needsUpdate = true; lt.repeat.set(16, 1);
@@ -365,8 +372,13 @@ function buildRoom(p) {
   const sky = new THREE.Mesh(new THREE.CircleGeometry(0.86, 32), new THREE.MeshBasicMaterial({ color: '#CFE8F5' })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.15; room.add(sky);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 48), soft('#A47C55')); floor.rotation.x = -Math.PI / 2; room.add(floor);
   // Есік (оңтүстік жақта), оған қарама-қарсы — төр
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(p.door)); door.position.set(0, 0.8, R - 0.1); room.add(door);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(doorColor)); door.position.set(0, 0.8, R - 0.1); room.add(door);
   const dOrn = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), soft('#E9A93B')); dOrn.position.set(0, 1.0, R - 0.18); room.add(dOrn);
+}
+function buildRoom(p) {
+  newRoom();
+  const has = (id) => hasPart(p, id), R = 5, H = 1.9;
+  roomShell(p.door);
   // Кітап сөресі: оқыған ертегі саны
   const shelf = new THREE.Group(); shelf.position.set(-3.3, 0, -3.5); shelf.lookAt(0, 0, 0); room.add(shelf);
   const wood = soft('#8A5A3B');
@@ -382,21 +394,21 @@ function buildRoom(p) {
   const sl = makeLabel(`Кітаптар: ${p.books.length}`, false); sl.scale.multiplyScalar(0.45); sl.position.set(0, 2.15, 0); shelf.add(sl);
   shelf.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(shelf);
   // Бөліктерге байланысты заттар
-  if (L >= 6) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.12, R - 0.12, 0.22, 40, 1, true), new THREE.MeshLambertMaterial({ color: '#C4473A', side: THREE.BackSide })); band.position.y = H - 0.15; room.add(band); }
-  if (L >= 7) { const rug = new THREE.Mesh(new THREE.CircleGeometry(3.3, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#C4473A', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug); }
-  if (L >= 8) {
+  if (has('baskur')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.12, R - 0.12, 0.22, 40, 1, true), new THREE.MeshLambertMaterial({ color: '#C4473A', side: THREE.BackSide })); band.position.y = H - 0.15; room.add(band); }
+  if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(3.3, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#C4473A', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug); }
+  if (has('sandyq')) {
     const chest = new THREE.Group(); chest.position.set(0, 0, -R + 0.75); room.add(chest);
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 0.75), soft('#6E4329')); box.position.y = 0.375; chest.add(box);
     const trim = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.1, 0.79), soft('#E9A93B')); trim.position.y = 0.72; chest.add(trim);
     ['#C4473A', '#2F6DB0', '#4F8A5B', '#E9A93B', '#F7F0E3'].forEach((c, i) => { const q = new THREE.Mesh(new THREE.BoxGeometry(1.6 - i * 0.05, 0.16, 0.62), soft(c)); q.position.y = 0.86 + i * 0.165; chest.add(q); });
   }
-  if (L >= 9) {
+  if (has('dombyra')) {
     const d = new THREE.Group(); d.position.set(3.4, 1.1, -3.55); d.lookAt(0, 1.1, 0); room.add(d);
     ball(d, [0, -0.25, 0.05], 0.26, soft('#B5763F'), 0.8, 1.15, 0.35);
     bone(d, [0, -0.05, 0.06], [0, 0.95, 0.06], 0.04, soft('#6E4329'));
     ball(d, [0, -0.25, 0.13], 0.05, soft('#3A2A22'));
   }
-  if (L >= 10) {
+  if (has('tutin')) {
     const tus = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.25), new THREE.MeshLambertMaterial({ map: rectOrnamentTex() }));
     tus.position.set(-4.55, 1.05, 0.6); tus.lookAt(0, 1.05, 0.6); room.add(tus);
   }
@@ -406,6 +418,13 @@ function buildRoom(p) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.1, 0.02, 28), soft('#EADFCB')); cloth.position.y = 0.37; table.add(cloth);
   for (const a of [0, 2.1, 4.2]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6), soft('#6E4329')); l.position.set(Math.cos(a) * 0.7, 0.15, Math.sin(a) * 0.7); table.add(l); }
   const treats = new THREE.Group(); treats.visible = false; table.add(treats);
+  // Аяқталмаған кітап: дастарқанда ашық жатыр, ішінде қызыл бетбелгі
+  if (p.reading) {
+    const bk = new THREE.Group(); bk.position.set(0.35, 0.39, 0.35); bk.rotation.y = -0.5; table.add(bk);
+    for (const sx of [-1, 1]) { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.46), soft('#FFFDF8')); pg.position.x = sx * 0.17; pg.rotation.z = -sx * 0.08; bk.add(pg); }
+    const cov = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.02, 0.5), soft('#2F6DB0')); cov.position.y = -0.03; bk.add(cov);
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.34), soft('#C4473A')); mark.position.set(0, 0.03, 0.3); bk.add(mark);
+  }
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 0.16, 16), soft('#2F6DB0')); bowl.position.y = 0.46; treats.add(bowl);
   for (let i = 0; i < 9; i++) ball(treats, [Math.cos(i * 0.7) * 0.15 * (i % 3), 0.56 + (i % 2) * 0.05, Math.sin(i * 0.7) * 0.15 * (i % 3)], 0.08, soft('#D9973B'), 1, 0.8, 1);
   for (const a of [1.2, 3.3, 5.2]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.12, 12), soft('#F7F0E3')); cup.position.set(Math.cos(a) * 0.65, 0.44, Math.sin(a) * 0.65); treats.add(cup); }
@@ -427,6 +446,110 @@ function seatGuests(hostLabel, hostIsMe, names) {
   });
 }
 
+
+// ------------------------------------------------------------ Ауылдың жерлері
+const places = {}; // name → { g, focus, dist }
+function addPlace(name, g, label, focusY = 1.5, dist = 12) {
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 1.4; g.add(hit);
+  g.traverse((o) => { o.userData.place = name; });
+  scene.add(g);
+  const lb = makeLabel(label, 'place'); lb.scale.multiplyScalar(name === 'honor' ? 1.9 : 1.3); lb.position.set(g.position.x, g.userData.labelY || 4.2, g.position.z); scene.add(lb);
+  lb.userData.place = name;
+  places[name] = { g, label: lb, focusY, dist };
+}
+// Ертегі үйі: ою-өрнекті үлкен көк киіз үй, жанында кітаптар
+{
+  const g = makeYurt({ level: 10, felt: '#2F6DB0', door: '#E9A93B', parts: ['kerege', 'uyq', 'shanyraq', 'tuyrlyq', 'esik', 'baskur'] });
+  g.scale.setScalar(1.7); g.position.set(-4.4, 0, -2.0); g.lookAt(-4.4, 0, 10);
+  const wrap = new THREE.Group(); wrap.position.copy(g.position); g.position.set(0, 0, 0); wrap.add(g);
+  ['#C4473A', '#E9A93B', '#4F8A5B'].forEach((c, i) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.65), mat(c)); b.position.set(2.5, 0.11 + i * 0.22, 1.4); b.rotation.y = i * 0.3; wrap.add(b);
+  });
+  const open = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.7), M.white); open.position.set(2.5, 0.72, 1.4); open.rotation.z = 0.05; wrap.add(open);
+  blob(wrap.position.x, wrap.position.z, 2.6);
+  wrap.userData.labelY = 4.6;
+  addPlace('library', wrap, 'Ертегі үйі', 1.6, 12);
+}
+// Ойын алаңы: алтыбақанның жанында асықтар мен киіз төсеніш
+{
+  const g = new THREE.Group(); g.position.set(4.6, 0, 2.6);
+  const mat0 = new THREE.Mesh(new THREE.CircleGeometry(1.35, 24), mat('#E8D9BC')); mat0.rotation.x = -Math.PI / 2; mat0.position.y = 0.03; g.add(mat0);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.35, 24), M.red); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.04; g.add(rim);
+  for (let i = 0; i < 5; i++) { const a = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), mat('#F2E6CF')); a.scale.set(1.4, 0.8, 1); a.position.set(-0.6 + i * 0.3, 0.12, 0); g.add(a); }
+  const saqa = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17, 0), M.gold); saqa.scale.set(1.4, 0.8, 1); saqa.position.set(0.2, 0.14, 0.8); g.add(saqa);
+  g.userData.labelY = 2.2;
+  addPlace('games', g, 'Ойын алаңы', 0.8, 10);
+}
+// Құрмет төбесі: таулардың ортасындағы жасыл төбе, үш ту
+const honor = new THREE.Group(); honor.position.set(0, 0, -21.2);
+{
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(3.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.grassDark); hill.scale.y = 0.75; honor.add(hill);
+  [['#E9A93B', 0, 4.1], ['#C9CED8', -1.3, 3.5], ['#C98A4B', 1.3, 3.2]].forEach(([c, x, h]) => {
+    const y0 = 2.3 - Math.abs(x) * 0.35;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, h, 6), M.wood); pole.position.set(x, y0 + h / 2, 0); honor.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.62), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); flag.position.set(x + 0.52, y0 + h - 0.35, 0); honor.add(flag);
+    flag.userData.wave = Math.random() * 6; honor.userData.flags = [...(honor.userData.flags || []), flag];
+  });
+  honor.userData.labelY = 7.6;
+  addPlace('honor', honor, 'Құрмет төбесі', 3, 14);
+}
+// Шамдар жолы: бәйтеректі айнала шырақтар. Аяқталған әр ертегіге бір шам жанады
+const lanterns = [];
+{
+  const N = 24, offMat = mat('#7A6A58'), onMat = new THREE.MeshLambertMaterial({ color: '#FFD27A', emissive: '#FFB838', emissiveIntensity: 0.9, flatShading: true });
+  const path = new THREE.Mesh(new THREE.RingGeometry(LANTERN_R - 0.35, LANTERN_R + 0.35, 64), mat('#D9C39B')); path.rotation.x = -Math.PI / 2; path.position.y = 0.025; scene.add(path);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + Math.PI / 2;
+    const g = new THREE.Group(); g.position.set(Math.cos(a) * (LANTERN_R + 0.55), 0, Math.sin(a) * (LANTERN_R + 0.55));
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 5), M.woodDark); pole.position.y = 0.45; g.add(pole);
+    const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), offMat); lamp.position.y = 1.0; g.add(lamp);
+    g.userData = { lamp, offMat, onMat }; scene.add(g); lanterns.push(g);
+    g.traverse((o) => { o.userData.place = 'lanterns'; });
+  }
+  const sign = new THREE.Group(); sign.position.set(0, 0, LANTERN_R + 0.55); places.lanterns = { g: sign, focusY: 1, dist: 11 };
+}
+function focusNeighbour(i) {
+  const g = neighbourGroup.children.filter((c) => c.type === 'Group')[i]; if (!g) return;
+  // екі ауыл да көрінетіндей: ортасы — екі ауылдың арасы
+  const mid = g.position.clone().multiplyScalar(0.55);
+  const phone = innerWidth < innerHeight;
+  // Тік экранда камера екі ауылдың бойымен қарайды: біздің ауыл төменде, көршісі жоғарыда
+  const along = g.position.clone().setY(0).normalize().multiplyScalar(-1);
+  const dir = phone ? along.add(new THREE.Vector3(0, 1.15, 0)).normalize() : new THREE.Vector3(0, 0.9, 1).normalize();
+  focus(new THREE.Vector3(mid.x, 0, mid.z), phone ? 50 : 40, dir);
+}
+function setLanterns(lit) {
+  lanterns.forEach((g, i) => { g.userData.lamp.material = i < lit ? g.userData.onMat : g.userData.offMat; g.userData.lit = i < lit; });
+}
+// Көрші ауылдар: ауыл толғанда жанынан жаңа ауыл ашылады
+const neighbourGroup = new THREE.Group(); scene.add(neighbourGroup);
+function setNeighbours(list) {
+  while (neighbourGroup.children.length) { const c = neighbourGroup.children.pop(); c.traverse((o) => { if (o.material && o.material.map) o.material.map.dispose(); }); }
+  list.forEach((v, i) => {
+    const a = [0.15, Math.PI - 0.15, -0.45][i % 3], r = 33;
+    const g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); neighbourGroup.add(g);
+    const isl = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 7.2, 2, 32), M.grass); isl.position.y = -1; g.add(isl);
+    const n = Math.min(v.count, 14);
+    for (let k = 0; k < n; k++) {
+      const ka = (k / n) * Math.PI * 2, kr = k % 2 ? 4.6 : 2.8;
+      const y = makeYurt({ level: 4 + (k % 6), felt: ['#F7F0E3', '#EADFCB', '#F2E6CF'][k % 3], door: ['#C4473A', '#2F6DB0', '#4F8A5B'][k % 3] });
+      y.scale.setScalar(0.8); y.position.set(Math.cos(ka) * kr, 0, Math.sin(ka) * kr); g.add(y);
+    }
+    const t = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3.2, 7), M.leaf); t.position.y = 1.8; g.add(t);
+    // Екі ауылды жалғайтын жол
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 6), mat('#D9C39B'));
+    road.rotation.x = -Math.PI / 2; road.rotation.z = -a + Math.PI / 2; road.position.set(Math.cos(a) * (r - 8.3), 0.02, Math.sin(a) * (r - 8.3)); neighbourGroup.add(road);
+    const lb = makeLabel(`${v.name} · ${v.count} бала`, 'place'); lb.scale.multiplyScalar(2.2); lb.position.set(0, 5, 0); g.add(lb);
+    g.traverse((o) => { o.userData.place = 'neighbour:' + i; });
+  });
+}
+// Баланың үйінің үстіндегі жарқыраған белгі: «ою жетті, орнат!»
+const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshLambertMaterial({ color: '#E9A93B', emissive: '#E9A93B', emissiveIntensity: 0.8, flatShading: true }));
+marker.scale.y = 1.5; marker.visible = false; scene.add(marker);
+let markerHome = null;
+function setMarker(homeId) { markerHome = homeId; marker.visible = homeId != null; }
+
 // ------------------------------------------------------------ Үйлерді орналастыру
 let yurts = [], labels = [], hooks = {};
 function clearHomes() {
@@ -434,27 +557,37 @@ function clearHomes() {
   for (const l of labels) { scene.remove(l); l.material.map.dispose(); l.material.dispose(); }
   smokes.length = 0; yurts = []; labels = [];
 }
+const CAP = [10, 16];
+// Үшінші шеңбер тек алдыңғы жақта (артта таулар), көлдің тұсы бос қалады
+function ring3Angles(n) {
+  const from = -Math.PI * 0.12, to = Math.PI * 1.12, lake = Math.atan2(12.3, -16.4);
+  const out = [], step = (to - from) / 24;
+  for (let a = from + step / 2; a < to && out.length < n; a += step) if (Math.abs(a - lake) > 0.26) out.push(a);
+  return out;
+}
+const RING3_MAX = ring3Angles(99).length;
 function placeHomes(homes) {
   clearHomes();
-  const inner = Math.min(homes.length, 10), outer = homes.length - inner;
-  homes.forEach((h, i) => {
-    const ring = i < inner ? 0 : 1, k = ring ? i - inner : i, n = ring ? outer : inner;
-    const a = (k / Math.max(n, 1)) * Math.PI * 2 + Math.PI / 2 + 0.55 + (ring ? Math.PI / Math.max(n, 1) : 0);
-    const r = RINGS[ring];
+  const n0 = Math.min(homes.length, CAP[0]), n1 = Math.min(Math.max(homes.length - n0, 0), CAP[1]), n2 = Math.min(homes.length - n0 - n1, RING3_MAX);
+  const r3 = ring3Angles(n2);
+  homes.slice(0, n0 + n1 + n2).forEach((h, i) => {
+    let a, r;
+    if (i < n0) { a = (i / n0) * Math.PI * 2 + Math.PI / 2 + 0.55; r = RINGS[0]; }
+    else if (i < n0 + n1) { const k = i - n0; a = (k / n1) * Math.PI * 2 + Math.PI / 2 + 0.55 + Math.PI / n1; r = RINGS[1]; }
+    else { a = r3[i - n0 - n1]; r = RINGS[2]; }
     const y = makeYurt(h);
     y.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); y.lookAt(0, 0, 0);
     y.userData.home = h;
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 1.3; y.add(hit);
     y.traverse((o) => { o.userData.yurt = y; });
-    if (h.level === 0) { // әлі ештеңе жоқ: жерде қазық пен жіп
-      const peg = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.03, 4, 32), M.wood); peg.rotation.x = Math.PI / 2; peg.position.y = 0.04; y.add(peg);
-    }
+    if (!h.level) { const peg = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.03, 4, 32), M.wood); peg.rotation.x = Math.PI / 2; peg.position.y = 0.04; y.add(peg); }
     scene.add(y); y.userData.blob = blob(y.position.x, y.position.z, 1.7);
-    const label = makeLabel(h.me ? 'Сен' : short(h.nickname), h.me);
-    label.position.set(y.position.x, 2.75, y.position.z); scene.add(label); labels.push(label);
+    // Алыстағы үйлердің аты көрсетілмейді: экран толып кетпесін
+    if (h.me || i < n0) { const label = makeLabel(h.me ? 'Сен' : short(h.nickname), h.me); label.position.set(y.position.x, 2.75, y.position.z); scene.add(label); labels.push(label); }
     yurts.push(y);
   });
+  return n0 + n1 + n2; // ауылға сыйған үй саны
 }
 function rebuildHome(h) {
   const old = yurts.find((y) => y.userData.home.id === h.id); if (!old) return;
@@ -462,7 +595,9 @@ function rebuildHome(h) {
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; y.add(hit);
   y.traverse((o) => { o.userData.yurt = y; }); y.userData.blob = old.userData.blob;
   scene.remove(old); scene.add(y); yurts[yurts.indexOf(old)] = y;
+  if (!reduce) { y.scale.setScalar(0.7); pops.push({ o: y, t: 0 }); }
 }
+const pops = [];
 
 // ------------------------------------------------------------ Бәйтерек пен той
 let treeTarget = 1, partyOn = false, replayUntil = 0, eve = 0;
@@ -495,6 +630,60 @@ function focusYurt(y) {
 }
 const focusHome = (id) => { const y = yurts.find((v) => v.userData.home.id === id); if (y) focusYurt(y); };
 const focusTree = () => focus(new THREE.Vector3(0, 4, 0), 18);
+function focusPlace(name) {
+  const p = places[name]; if (!p) return;
+  const pos = p.g.position;
+  const phone = innerWidth < innerHeight;
+  const dir = pos.lengthSq() > 1 ? pos.clone().setY(0).normalize().add(new THREE.Vector3(0, 0.8, 0)).normalize() : new THREE.Vector3(0, 0.6, 1).normalize();
+  if (name === 'honor') dir.set(0, 0.45, 1).normalize();
+  focus(new THREE.Vector3(pos.x, phone ? p.focusY - 1.4 : p.focusY, pos.z), p.dist * (phone ? 1.15 : 1), dir);
+}
+
+
+// Ертегі үйі (кітапхана): қабырға бойы биік сөрелер, ортада ашық кітап
+function buildLibrary(info) {
+  newRoom(); roomShell('#2F6DB0');
+  const R = 5, wood = soft('#8A5A3B');
+  const total = info.total, done = info.done, reading = info.reading;
+  let k = 0;
+  const angles = [-2.55, -2.05, -1.57, -1.09, -0.59, 0.55, 2.59];
+  angles.forEach((a) => {
+    const sh = new THREE.Group(); sh.position.set(Math.cos(a) * (R - 0.55), 0, Math.sin(a) * (R - 0.55)); sh.lookAt(0, 0, 0); room.add(sh);
+    for (const y of [0.05, 0.5, 0.95, 1.4]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.05, 0.36), wood); b.position.y = y; sh.add(b); }
+    for (const x of [-0.62, 0.62]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.36), wood); b.position.set(x, 0.75, 0); sh.add(b); }
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) {
+      const i = k++; const h = 0.3 + ((i * 7) % 4) * 0.025;
+      // Оқылған кітаптың түбі алтын, оқылып жатқаны — бетбелгімен
+      const st = i < done ? 'done' : i < done + reading ? 'reading' : 'new';
+      const color = st === 'done' ? '#E9A93B' : BOOK_COLORS[i % BOOK_COLORS.length];
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.26), soft(color));
+      bk.position.set(-0.54 + col * 0.125, 0.08 + row * 0.45 + h / 2, 0); sh.add(bk);
+      if (st === 'reading') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.02), soft('#C4473A')); m.position.set(bk.position.x, bk.position.y + h / 2 + 0.04, 0.12); sh.add(m); }
+    }
+    sh.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(sh);
+  });
+  // Ортадағы жәшік-тұғыр мен үлкен ашық кітап
+  const stand = new THREE.Group(); room.add(stand);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.6, 8), soft('#6E4329')); base.position.y = 0.3; stand.add(base);
+  const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.08, 8), soft('#E9A93B')); trim.position.y = 0.6; stand.add(trim);
+  const bk = new THREE.Group(); bk.position.y = 0.7; bk.rotation.y = 0.0; stand.add(bk);
+  for (const sx of [-1, 1]) { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.66), soft('#FFFDF8')); pg.position.x = sx * 0.25; pg.rotation.z = -sx * 0.1; bk.add(pg); }
+  const cov = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 0.72), soft('#C4473A')); cov.position.y = -0.04; bk.add(cov);
+  stand.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(stand);
+  // Текемет
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(3.0, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#2F6DB0', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug);
+  room.userData = { treats: new THREE.Group() };
+}
+function enterLibrary(info) {
+  inside = { library: true };
+  savedView = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, minP: controls.minPolarAngle, maxP: controls.maxPolarAngle };
+  buildLibrary(info);
+  fly = null; controls.autoRotate = false;
+  controls.minDistance = 1.5; controls.maxDistance = 6; controls.minPolarAngle = 0.15; controls.maxPolarAngle = 1.45;
+  const ph = innerWidth < innerHeight;
+  controls.target.set(0, ph ? 0.35 : 0.9, -4.2); camera.position.set(0, ph ? 1.25 : 1.45, ph ? 3.4 : 4.1);
+  resize();
+}
 
 // ------------------------------------------------------------ Үйдің ішіне кіру
 function enterHome(h) {
@@ -525,7 +714,10 @@ canvas.addEventListener('pointerup', (e) => {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   if (inside) { if (ray.intersectObjects(homeClickables, true).length) hooks.onShelf && hooks.onShelf(); return; }
-  const hit = ray.intersectObjects(yurts, true).find((x) => x.object.userData.yurt);
+  const pl = ray.intersectObjects([...Object.values(places).map((p) => p.g), ...lanterns, neighbourGroup], true).find((x) => x.object.userData.place);
+  const hy = ray.intersectObjects(yurts, true).find((x) => x.object.userData.yurt);
+  if (pl && (!hy || pl.distance < hy.distance)) { const name = pl.object.userData.place; if (!name.startsWith('neighbour')) focusPlace(name); hooks.onPlace && hooks.onPlace(name); return; }
+  const hit = hy;
   if (hit) { const y = hit.object.userData.yurt; focusYurt(y); hooks.onHome && hooks.onHome(y.userData.home); } else hooks.onEmpty && hooks.onEmpty();
 });
 const floaters = [];
@@ -593,6 +785,12 @@ renderer.setAnimationLoop(() => {
       eagle.g.position.set(9, 12, -6);
       for (const sm of smokes) sm.position.set(0, sm.userData.base + sm.userData.phase * 1.2, 0);
     }
+    if (markerHome != null) {
+      const y = yurts.find((v) => v.userData.home.id === markerHome);
+      if (y) { marker.position.set(y.position.x, 3.5 + (reduce ? 0 : Math.sin(t * 3) * 0.2), y.position.z); marker.rotation.y = t; }
+    }
+    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const k = Math.min(1, p.t / 0.5); p.o.scale.setScalar(0.7 + 0.3 * (1 + Math.sin(k * Math.PI) * 0.25)); if (k >= 1) { p.o.scale.setScalar(1); pops.splice(i, 1); } }
+    if (!reduce) for (const f of honor.userData.flags) f.rotation.y = Math.sin(t * 2 + f.userData.wave) * 0.25;
     for (let i = bursts.length - 1; i >= 0; i--) {
       const b = bursts[i]; b.age += dt;
       const arr = b.pts.geometry.attributes.position.array;
@@ -621,7 +819,7 @@ export function start(h) {
   });
 }
 export const view = {
-  placeHomes, rebuildHome, focusHome, focusTree, enterHome, exitHome, floatText, party, replay,
+  placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
 if (location.hash === '#debug') window.__aul = { camera, controls, animals, eagle };

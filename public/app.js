@@ -1022,6 +1022,11 @@
     }
     if (!state.me && !PUBLIC_ROUTES.includes(name)) { location.replace('#/welcome'); return; }
     if (state.me && (name === 'welcome' || name === 'login' || (name === 'register' && !state.reg))) { location.replace('#/'); return; }
+    // Тіркелген бала үшін бәрі Ертегі ауылының ішінде: ертегілер, оқу, тест, жетістіктер, рейтинг
+    if (state.me && !(name === 'register' && state.reg) && !['my', 'recover'].includes(name)) {
+      const target = (name === 'read' || name === 'quiz') && parts[1] ? `/aul.html#read/${encodeURIComponent(parts[1])}` : '/aul.html';
+      location.replace(target); return;
+    }
     if (name !== 'register') { if (!state.me || (state.reg && state.reg.step !== 3)) state.reg = null; }
 
     if (name === 'welcome') return renderWelcome();
