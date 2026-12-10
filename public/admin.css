@@ -68,3 +68,11 @@
 .sub-title { font-size: 15px; margin: 14px 0 6px; }
 
 [hidden] { display: none !important; }
+
+/* Таңдап өшіру және тазалау */
+.pick-bar { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.utable input.pick { width: 24px; height: 24px; accent-color: #b3261e; }
+.clean-kinds { display: grid; gap: 4px; margin: 8px 0 12px; }
+.clean-kinds .check { flex-wrap: wrap; font-weight: 600; }
+.clean-kinds input[type=radio] { width: 22px; height: 22px; }
+.input.days { width: 84px; min-height: 40px; padding: 6px 8px; display: inline-block; }

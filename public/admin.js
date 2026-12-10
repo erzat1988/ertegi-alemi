@@ -173,7 +173,10 @@
         <div class="stat"><b>${v.visitsWeek}</b><span>Қонаққа бару (апта)</span></div>
         <div class="stat"><b>${v.reactionsWeek}</b><span>Жылы сөз (апта)</span></div>
         <div class="stat"><b>${v.blocks}</b><span>Бұғаттау</span></div>
+        <div class="stat"><b>${v.playsToday ?? 0}</b><span>Ойын (бүгін)</span></div>
+        <div class="stat"><b>${v.playsWeek ?? 0}</b><span>Ойын (апта)</span></div>
       </div>
+      ${v.gamesWeek && v.gamesWeek.length ? `<h3 class="sub-title">Аптаның ойындары <small class="muted">(бір балаға күніне ${v.dailyPlays} ойын)</small></h3><ol class="mini">${v.gamesWeek.map((g) => `<li><b>${esc(g.name)}</b><span>${g.n} рет</span></li>`).join('')}</ol>` : ''}
       ${v.celebrations.length ? `<h3 class="sub-title">Соңғы тойлар</h3><ol class="mini">${v.celebrations.map((c) => `<li><b>${fmtDate(c.weekStart).slice(0, 10)} аптасы</b><span>${c.pages} / ${c.goal} бет · той: ${fmtDate(c.reachedAt)}</span></li>`).join('')}</ol>` : ''}`;
   }
   function bindGoal() {
@@ -187,27 +190,96 @@
   }
 
   let uq = '', usort = 'recent', upage = 1;
+  const picked = new Set();
   async function renderUsers() {
     const d = await api(`/api/admin/users?q=${encodeURIComponent(uq)}&sort=${usort}&page=${upage}`);
-    const SORT = { recent: 'Соңғы кірген', new: 'Жаңа тіркелген', points: 'Ұпай', stories: 'Ертегі саны' };
+    const SORT = { recent: 'Соңғы кірген', new: 'Жаңа тіркелген', points: 'Ою', stories: 'Ертегі саны' };
     root.innerHTML = `
       <h1>Балалар <small class="muted">(${d.total})</small></h1>
       <div class="filters">${Object.entries(SORT).map(([k, v]) => `<button class="filter ${usort === k ? 'on' : ''}" data-s="${k}">${v}</button>`).join('')}</div>
       <input class="input" id="uq" type="search" placeholder="Бүркеншік ат бойынша іздеу…" value="${esc(uq)}">
+      <div class="row pick-bar">
+        <label class="check"><input type="checkbox" id="pickAll"> Осы беттегінің бәрі</label>
+        <button class="btn btn-ghost btn-sm" id="delPicked" ${picked.size ? '' : 'disabled'}>Таңдалғандарды өшіру (${picked.size})</button>
+      </div>
+      <p class="notice error" id="pickMsg" hidden></p>
       <div class="table-wrap"><table class="utable">
-        <thead><tr><th>Бала</th><th>Ұпай</th><th>Ертегі</th><th>Оқып жүр</th><th>Соңғы кіруі</th><th>Тіркелді</th></tr></thead>
+        <thead><tr><th><span class="visually-hidden">Таңдау</span></th><th>Бала</th><th>Ою</th><th>Ертегі</th><th>Оқып жүр</th><th>Соңғы кіруі</th><th>Тіркелді</th></tr></thead>
         <tbody>${d.rows.map((u) => `<tr>
+          <td><input type="checkbox" class="pick" data-pick="${u.id}" aria-label="${esc(u.nickname)} таңдау" ${picked.has(u.id) ? 'checked' : ''}></td>
           <td><button class="link-btn" data-user="${u.id}">${esc(u.nickname)}</button></td>
           <td>${u.points}</td><td>${u.done}</td><td>${u.reading}</td><td>${ago(u.lastActive)}</td><td>${fmtDate(u.createdAt).split(',')[0]}</td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">Ешкім табылмады.</td></tr>'}</tbody>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">Ешкім табылмады.</td></tr>'}</tbody>
       </table></div>
-      ${d.pages > 1 ? `<div class="row pager"><button class="btn btn-ghost btn-sm" id="prev" ${d.page <= 1 ? 'disabled' : ''}>← Алдыңғы</button><span>${d.page} / ${d.pages}</span><button class="btn btn-ghost btn-sm" id="next" ${d.page >= d.pages ? 'disabled' : ''}>Келесі →</button></div>` : ''}`;
+      ${d.pages > 1 ? `<div class="row pager"><button class="btn btn-ghost btn-sm" id="prev" ${d.page <= 1 ? 'disabled' : ''}>← Алдыңғы</button><span>${d.page} / ${d.pages}</span><button class="btn btn-ghost btn-sm" id="next" ${d.page >= d.pages ? 'disabled' : ''}>Келесі →</button></div>` : ''}
+      <section class="danger" id="cleanBox">
+        <h2 class="section-title">Тазалау</h2>
+        <p class="muted">Қатысушыларды бірден көп өшіру. Алдымен кімдер өшетінін көресіз, сосын растайсыз. Өшірілген баланың тіркелгісі, ою, үйі және рейтингтегі орны біржола жойылады.</p>
+        <div class="clean-kinds">
+          <label class="check"><input type="radio" name="ck" value="empty" checked> Ештеңе оқымағандар, тіркелгеніне <input class="input days" id="dEmpty" type="number" min="0" max="3650" value="7"> күннен асқан</label>
+          <label class="check"><input type="radio" name="ck" value="inactive"> Соңғы <input class="input days" id="dInactive" type="number" min="7" max="3650" value="90"> күнде кірмегендер</label>
+          <label class="check"><input type="radio" name="ck" value="all"> Барлық балалар (сайтты толық тазалау)</label>
+        </div>
+        <button class="btn btn-ghost" id="cleanPreview">Кімдер өшетінін көру</button>
+        <div id="cleanOut"></div>
+      </section>`;
     root.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { usort = b.dataset.s; upage = 1; renderUsers().catch(fail); });
     let timer;
     $('uq').oninput = (e) => { clearTimeout(timer); timer = setTimeout(async () => { uq = e.target.value.trim(); upage = 1; await renderUsers().catch(fail); const i = $('uq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
     if ($('prev')) $('prev').onclick = () => { upage--; renderUsers().catch(fail); };
     if ($('next')) $('next').onclick = () => { upage++; renderUsers().catch(fail); };
     bindUserLinks();
+
+    // Таңдап өшіру
+    const boxes = [...root.querySelectorAll('[data-pick]')];
+    const sync = () => {
+      const b = $('delPicked'); b.disabled = !picked.size; b.classList.remove('btn-danger'); armed = false;
+      b.textContent = `Таңдалғандарды өшіру (${picked.size})`;
+      $('pickAll').checked = boxes.length > 0 && boxes.every((x) => x.checked);
+    };
+    let armed = false;
+    boxes.forEach((x) => x.onchange = () => { const id = Number(x.dataset.pick); x.checked ? picked.add(id) : picked.delete(id); sync(); });
+    $('pickAll').onchange = (e) => { boxes.forEach((x) => { x.checked = e.target.checked; const id = Number(x.dataset.pick); x.checked ? picked.add(id) : picked.delete(id); }); sync(); };
+    sync();
+    $('delPicked').onclick = async () => {
+      if (!picked.size) return;
+      const b = $('delPicked');
+      if (!armed) { armed = true; b.textContent = `Растау: ${picked.size} баланы біржола өшіру`; b.classList.add('btn-danger'); return; }
+      try {
+        const r = await api('/api/admin/users/delete', { json: { ids: [...picked] } });
+        picked.clear(); upage = 1;
+        await renderUsers();
+        $('pickMsg').textContent = `${r.deleted} бала өшірілді.`; $('pickMsg').className = 'notice ok'; $('pickMsg').hidden = false;
+      } catch (e) { $('pickMsg').textContent = e.message; $('pickMsg').hidden = false; }
+    };
+
+    // Тазалау: алдын ала қарау → растау
+    $('cleanPreview').onclick = async () => {
+      const kind = root.querySelector('input[name="ck"]:checked').value;
+      const days = kind === 'empty' ? $('dEmpty').value : kind === 'inactive' ? $('dInactive').value : 0;
+      const out = $('cleanOut');
+      try {
+        const r = await api(`/api/admin/cleanup?kind=${kind}&days=${encodeURIComponent(days)}`);
+        if (!r.count) { out.innerHTML = '<p class="notice ok">Бұл шартқа сай бала жоқ. Өшіретін ешкім жоқ.</p>'; return; }
+        out.innerHTML = `
+          <p class="notice error"><b>${r.count} бала</b> біржола өшеді${r.sample.length ? `: ${r.sample.map(esc).join(', ')}${r.count > r.sample.length ? ' және тағы басқалары' : ''}` : ''}.</p>
+          ${kind === 'all' ? `<label class="check"><input type="checkbox" id="resetVillage" checked> Ауылдың той тарихын да тазалау</label>
+            <label class="label" for="cleanPhrase">Растау үшін <b>БАРЛЫҒЫН ӨШІРУ</b> деп жазыңыз</label>
+            <input class="input" id="cleanPhrase" autocomplete="off">` : ''}
+          <div class="row"><button class="btn btn-danger" id="cleanGo">${r.count} баланы өшіру</button><button class="btn btn-ghost" id="cleanCancel">Бас тарту</button></div>
+          <p class="notice error" id="cleanMsg" hidden></p>`;
+        $('cleanCancel').onclick = () => { out.innerHTML = ''; };
+        $('cleanGo').onclick = async () => {
+          try {
+            const res = await api('/api/admin/cleanup', { json: { kind, days: r.days, confirm: r.count, phrase: $('cleanPhrase') ? $('cleanPhrase').value.trim() : undefined, resetVillage: $('resetVillage') ? $('resetVillage').checked : false } });
+            picked.clear(); upage = 1;
+            await renderUsers();
+            $('cleanOut').innerHTML = `<p class="notice ok">Тазаланды: ${res.deleted} бала өшірілді.</p>`;
+            $('cleanBox').scrollIntoView({ block: 'nearest' });
+          } catch (e) { $('cleanMsg').textContent = e.message; $('cleanMsg').hidden = false; }
+        };
+      } catch (e) { out.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; }
+    };
   }
 
   async function openUser(id) {
@@ -220,13 +292,13 @@
       <h1>${esc(u.nickname)}</h1>
       <p class="muted">Тіркелді: ${fmtDate(u.createdAt)} · рейтингте ${u.rank ? `${u.rank}-орын` : 'әлі жоқ'}</p>
       <div class="stats">
-        <div class="stat"><b>${done.reduce((a, p) => a + p.bestPoints, 0)}</b><span>Ұпай</span></div>
+        <div class="stat"><b>${done.reduce((a, p) => a + p.bestPoints, 0)}</b><span>Ою (рейтинг)</span></div>
         <div class="stat"><b>${done.length}</b><span>Аяқталған ертегі</span></div>
         <div class="stat"><b>${reading.length}</b><span>Оқып жүр</span></div>
       </div>
       ${u.village ? `<p class="muted">Ауылда: үйі ${u.village.level}/10 бөлік · ою ${u.village.balance} (барлығы ${u.village.earned}) · шақыру ${u.village.invitesSent} · бұғаттағандар ${u.village.blockedBy}</p>` : ''}
       ${reading.length ? `<h2 class="section-title">Оқып жүрген ертегілері</h2><ol class="mini">${reading.map((p) => `<li><b>${esc(p.title)}</b><span>${p.page}/${p.totalPages} бет · ${ago(p.updatedAt)}</span></li>`).join('')}</ol>` : ''}
-      ${done.length ? `<h2 class="section-title">Ең жақсы нәтижелері</h2><ol class="mini">${done.map((p) => `<li><b>${esc(p.title)}</b><span>${p.bestPoints} ұпай · ${p.attempts} рет</span></li>`).join('')}</ol>` : ''}
+      ${done.length ? `<h2 class="section-title">Ең жақсы нәтижелері</h2><ol class="mini">${done.map((p) => `<li><b>${esc(p.title)}</b><span>${p.bestPoints} ою · ${p.attempts} рет</span></li>`).join('')}</ol>` : ''}
       <h2 class="section-title">Барлық әрекеттері мен ауызша жауаптары</h2>
       ${attemptsTable(u.attempts, false)}
       <div class="danger">

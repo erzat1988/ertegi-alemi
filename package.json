@@ -9,7 +9,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "generate": "node tools/generate-stories.js",
-    "test": "node tests/e2e-site.js && node tests/e2e-aul.js"
+    "test": "node tests/e2e-site.js && node tests/e2e-aul.js && node tests/e2e-games.js"
   },
   "engines": {
     "node": ">=22.5"

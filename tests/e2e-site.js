@@ -89,7 +89,7 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
     const ctx = await browser.newContext({ viewport: { width, height: 820 }, isMobile: true, hasTouch: true, deviceScaleFactor: width === 390 ? 2 : 1, ...extra });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !/401|409/.test(m.text())) errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !/401|409|400/.test(m.text())) errors.push(m.text()); });
     return { ctx, page };
   };
 
@@ -313,6 +313,39 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   assert(pub.total === 1, 'published again');
   await pa.screenshot({ path: `${SHOTS}/28-redaktor-ertegi.png`, fullPage: true });
   ok(`admin: counts ${counts.join('/')}, unpublish/edit/publish works`);
+
+  // Балаларды таңдап өшіру және тазалау
+  await pa.click('[data-tab=users]');
+  await pa.waitForSelector('[data-pick]');
+  const before = Number((await pa.textContent('h1 small')).replace(/\D/g, ''));
+  assert(before >= 2, 'at least two children: ' + before);
+  assert(await pa.isDisabled('#delPicked'), 'delete disabled until something picked');
+  await pa.locator('[data-pick]').first().check();
+  await pa.click('#delPicked');
+  assert((await pa.textContent('#delPicked')).includes('Растау'), 'two-step confirm');
+  await pa.click('#delPicked');
+  await pa.waitForSelector('#pickMsg:not([hidden])');
+  assert((await pa.textContent('#pickMsg')).includes('1 бала өшірілді'), 'picked child deleted');
+  assert(Number((await pa.textContent('h1 small')).replace(/\D/g, '')) === before - 1, 'count decreased');
+  await pa.check('input[name=ck][value=empty]'); await pa.fill('#dEmpty', '0');
+  await pa.click('#cleanPreview');
+  await pa.waitForSelector('#cleanOut .notice');
+  await pa.check('input[name=ck][value=all]');
+  await pa.click('#cleanPreview');
+  await pa.waitForSelector('#cleanGo');
+  assert((await pa.textContent('#cleanOut')).includes(`${before - 1} бала`), 'preview count');
+  await pa.screenshot({ path: `${SHOTS}/31-akimshi-tazalau.png`, fullPage: true });
+  await pa.click('#cleanGo');
+  await pa.waitForSelector('#cleanMsg:not([hidden])');
+  assert((await pa.textContent('#cleanMsg')).includes('БАРЛЫҒЫН ӨШІРУ'), 'phrase required');
+  await pa.fill('#cleanPhrase', 'БАРЛЫҒЫН ӨШІРУ');
+  await pa.click('#cleanGo');
+  await pa.waitForSelector('#cleanOut .notice.ok');
+  assert((await pa.textContent('#cleanOut')).includes('Тазаланды'), 'cleanup done');
+  assert(Number((await pa.textContent('h1 small')).replace(/\D/g, '')) === 0, 'no children left');
+  const lb = await (await fetch(BASE + '/api/leaderboard')).json();
+  assert(lb.total === 0, 'leaderboard empty after cleanup');
+  ok(`admin: picked delete (1) and full cleanup (${before - 1}) work, leaderboard empty`);
 
   await Promise.all([c1.close(), c2.close(), ca.close()]);
   assert(!errors.length, 'console errors: ' + errors.join(' | '));

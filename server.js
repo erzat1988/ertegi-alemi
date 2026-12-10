@@ -312,6 +312,8 @@ app.get('/api/village/homes/:id', (req, res) => {
 app.post('/api/village/invite', (req, res) => vres(res, village.invite(req.user.id, req.body && req.body.to)));
 app.post('/api/village/invites/:id', (req, res) => vres(res, village.answerInvite(req.user.id, req.params.id, Boolean(req.body && req.body.accept))));
 app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id, req.body && req.body.to, req.body && req.body.phrase, req.body && req.body.story)));
+app.post('/api/village/play', (req, res) => vres(res, village.startPlay(req.user.id, req.body && req.body.game)));
+app.get('/api/village/baige', (req, res) => res.json(village.baige(req.user.id)));
 app.post('/api/village/block', (req, res) => vres(res, village.block(req.user.id, req.body && req.body.id)));
 
 // ------------------------------------------------------------------ Әкімші (редактор)
@@ -335,6 +337,22 @@ app.get('/api/admin/users/:id', (req, res) => {
   const u = stats.user(req.params.id);
   if (!u) return res.status(404).json({ error: 'Табылмады' });
   res.json({ ...u, village: village.userVillage(u.id) });
+});
+app.post('/api/admin/users/delete', (req, res) => {
+  const ids = req.body && req.body.ids;
+  if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'Ешкім таңдалмады.' });
+  res.json({ ok: true, deleted: stats.deleteUsers(ids) });
+});
+app.get('/api/admin/cleanup', (req, res) => {
+  const r = stats.cleanupPreview(String(req.query.kind || ''), req.query.days);
+  if (!r) return res.status(400).json({ error: 'Тазалау түрі белгісіз.' });
+  res.json(r);
+});
+app.post('/api/admin/cleanup', (req, res) => {
+  const b = req.body || {};
+  if (b.kind === 'all' && b.phrase !== 'БАРЛЫҒЫН ӨШІРУ') return res.status(400).json({ error: 'Растау үшін «БАРЛЫҒЫН ӨШІРУ» деп жазыңыз.' });
+  const r = stats.cleanup(String(b.kind || ''), b.days, b.confirm, Boolean(b.resetVillage));
+  res.status(r.error ? 409 : 200).json(r);
 });
 app.delete('/api/admin/users/:id', (req, res) => {
   if (!stats.deleteUser(req.params.id)) return res.status(404).json({ error: 'Табылмады' });

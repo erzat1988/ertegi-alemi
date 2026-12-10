@@ -2,6 +2,8 @@
 // ойындар, құрмет төбесі, қонаққа шақыру. 3D көрініс aul3d.js-те (WebGL болмаса, батырмалар бәрібір жұмыс істейді).
 // API кілті мұнда жоқ: ЖИ сұраулары мен ұпай есебі тек серверде.
 
+import { playGame } from './games.js';
+
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const short = (n) => String(n).replace(/ \d+$/, '');
@@ -680,46 +682,25 @@ function openGames() {
   openSheet('Ойын алаңы', (box) => {
     const open = V.games.filter(gameOpen).length;
     box.append(el('p', 'note', `${open} / ${V.games.length} ойын ашық. Үйіңе жаңа бөлік орнатқан сайын бір ұлттық ойын ашылады.`));
+    const left = V.me.playsLeft ?? 0;
+    box.append(el('p', 'q-note', left > 0 ? `Бүгін тағы ${left} рет ойнай аласың. Ойыннан ою берілмейді: ою тек ертегі оқығанда жиналады.` : 'Бүгінгі ойын уақыты бітті. Ертегі оқы, ертең тағы ойнайсың!'));
     const tiles = el('div', 'tiles');
     for (const g of V.games) {
       const ok = gameOpen(g), p = V.parts.find((x) => x.game === g.id);
       const t = el('button', 'tile' + (ok ? ' ready' : ' locked'), null, {
         on: () => {
           if (!ok) { toast(`${p.name} орнатсаң, «${g.name}» ашылады.`); return; }
-          if (g.playable) { closeSheet(); playAsyq(); } else toast(`«${g.name}» жақында қосылады. Әзірге асық ату ойналады.`);
+          if (!(V.me.playsLeft > 0)) { toast('Бүгінгі ойын уақыты бітті. Ертегі оқы, ертең тағы ойнайсың!'); return; }
+          closeSheet();
+          playGame(g, { api, el, reduce, onLeft: (n) => { V.me.playsLeft = n; } });
         }
       });
-      t.append(el('b', null, g.name), el('small', null, ok ? (g.playable ? g.about : `${g.about} Жақында!`) : `${p.name} орнатсаң ашылады`));
+      t.append(el('b', null, g.name), el('small', null, ok ? g.about : `${p.name} орнатсаң ашылады`));
       tiles.append(t);
     }
     box.append(tiles);
   });
 }
-// Асық ату: жолақтағы белгі жасыл тұсқа келгенде «Ату!» бас
-function playAsyq() {
-  const box = $('gameIn'); box.textContent = '';
-  document.body.classList.add('busy'); $('game').hidden = false;
-  box.append(el('h2', null, 'Асық ату', { id: 'gTitle' }), el('p', 'note', 'Белгі жасыл тұсқа келгенде «Ату!» батырмасын бас. 5 рет атасың.'));
-  const row = el('div', 'asyqs'); for (let i = 0; i < 5; i++) row.append(el('i')); box.append(row);
-  const pw = el('div', 'power', null, { 'aria-hidden': 'true' }); const mk = el('span'); pw.append(mk); box.append(pw);
-  const info = el('p', 'q-note', 'Атуға 5 сақа қалды'); box.append(info);
-  const shoot = el('button', 'btn-main', 'Ату!'); box.append(shoot);
-  let x = 0, dir = 1, raf = 0, shots = 5, won = 0;
-  const exit = el('button', 'btn-line', 'Ауылға қайту', { on: () => { cancelAnimationFrame(raf); $('game').hidden = true; document.body.classList.remove('busy'); } });
-  box.append(exit);
-  const speed = reduce ? 0.006 : 0.012;
-  const tick = () => { x += dir * speed; if (x > 1 || x < 0) { dir = -dir; x = Math.max(0, Math.min(1, x)); } mk.style.left = `calc(${x * 100}% - 4px)`; raf = requestAnimationFrame(tick); };
-  tick(); shoot.focus();
-  shoot.onclick = () => {
-    if (!shots) return;
-    shots--;
-    const hit = x > 0.38 && x < 0.62;
-    if (hit) { const a = row.querySelector('i:not(.out)'); if (a) { a.classList.add('out'); won++; } }
-    info.textContent = hit ? `Тиді! ${won} асық ұттың.` : 'Сәл ғана жетпеді. Тағы көр!';
-    if (!shots) { cancelAnimationFrame(raf); shoot.disabled = true; info.textContent = won ? `Ойын бітті: ${won} асық ұттың!` : 'Ойын бітті. Келесі жолы міндетті түрде тигізесің!'; }
-  };
-}
-
 // ------------------------------------------------------------ Шамдар жолы, құрмет төбесі, бәйтерек
 function doneList() {
   const ul = el('ul', 'list');
