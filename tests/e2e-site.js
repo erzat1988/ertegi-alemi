@@ -105,16 +105,25 @@ async function readAndQuiz(page, id, answers, oralText) {
   await p1.screenshot({ path: `${SHOTS}/23-basty-bet-tirkelgen.png` });
   ok(`registered: ${nick1}`);
 
-  // іздеу мен сүзгі
-  await p1.fill('#q', 'Түлкі');
-  await p1.waitForFunction(() => document.querySelectorAll('.story-card').length === 1);
+  // іздеу мен сүзгі (күтілетін санды сервердің өзінен сұраймыз, бір бетте ең көбі 12 ертегі)
+  const expect = (qs) => p1.evaluate(async (q) => { const j = await (await fetch('/api/stories?size=12&' + q)).json(); return { shown: j.items.length, total: j.total }; }, qs);
+  const cards = (n) => p1.waitForFunction((k) => document.querySelectorAll('.story-card').length === k, n);
+  const all = await expect('');
+  assert(all.total === 100, 'catalog total ' + all.total);
+  await p1.fill('#q', 'айыр құйрығы');
+  await cards(1);
   await p1.fill('#q', '');
-  await p1.waitForFunction(() => document.querySelectorAll('.story-card').length === 3);
+  await cards(all.shown);
+  await p1.click('#moreBtn');
+  await cards(Math.min(24, all.total));
+  const age = await expect('age=11');
   await p1.click('[data-age="11"]');
-  await p1.waitForFunction(() => document.querySelectorAll('.story-card').length === 1);
+  await cards(age.shown);
   await p1.click('[data-age=""]');
+  const folk = await expect('kind=folk');
   await p1.click('[data-kind="folk"]');
-  await p1.waitForFunction(() => document.querySelectorAll('.story-card').length === 2);
+  await cards(folk.shown);
+  assert(folk.total === 15, 'folk total ' + folk.total);
   await p1.click('[data-kind=""]');
   ok('search and filters');
 

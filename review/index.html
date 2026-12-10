@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ертегі әлемі: 100 ертегіні тексеру</title>
+<meta name="claude:search" content="«Ертегі әлемі» балалар оқу сайтына арналған 100 қазақ ертегісінің тексеру жинағы. Әр ертегінің мәтіні, үш тест сұрағы (дұрыс жауабы белгіленген) және ауызша сұрағы көрсетіледі. Оқушы-редактор әр ертегіге «Дұрыс» немесе «Түзету керек» белгісін қойып, ескерту жазады да, барлық ескертуді бір батырмамен көшіреді. Қағаз кітапқа ұқсас жұмсақ түсті корректура парағы.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600&family=Nunito:wght@500;700;800&display=swap">
+<style>
+/* VOICE: жылы, сабырлы — мұғалім мен ата-ананың қолындағы корректура дана.
+   IDEA: баспаға кетер алдындағы балалар кітабының корректура парағы.
+   PICTURE: тақырыптағы қағаздан қиылған ашық кітап; әр ертегі — бір парақ.
+   COLOUR/TYPE: жылы ақ қағаз, қою көк сия, жасыл «дұрыс», шабдалы «түзету»; Nunito + Lora.
+   LAYOUT: бір оқу бағаны, жоғарыда жабысқақ сүзгі жолағы, ертегілер ашылып-жабылады. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbf6ec,#141c28);--paper:light-dark(#fffdf8,#1b2534);--line:light-dark(#eadfca,#2c3a4f);
+ --ink:light-dark(#1f3a5f,#e6edf6);--soft:light-dark(#566d89,#a5b5c9);
+ --ok:light-dark(#2f7a57,#7fd0a5);--okbg:light-dark(#e3f3e8,#1d3a2f);
+ --fix:light-dark(#b4542f,#f3a37f);--fixbg:light-dark(#fde9dd,#41291f);
+ --sky:light-dark(#2f7d99,#8fd0e6);--chip:light-dark(#f1e8d6,#243147)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,14px)}
+header{padding:28px 0 12px;display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:18px;align-items:center}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.08;margin:0 0 8px;text-wrap:balance;font-weight:800}
+.lead{margin:0;color:var(--soft);max-width:60ch}
+header svg{width:100%;height:auto}
+.how{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:6px 0 16px}
+.how ol{margin:6px 0 0;padding-left:22px}.how li{margin:2px 0}
+.bar{background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+@media(min-width:900px){.bar{position:sticky;top:0;z-index:5}html{scroll-padding-top:190px}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=search]{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:44px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seg button,.btn{font:inherit;font-weight:700;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.main{background:var(--sky);color:#fff;border-color:var(--sky)}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.prog{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:14px;color:var(--soft)}
+.meter{flex:1;height:10px;border-radius:99px;background:var(--chip);overflow:hidden;display:flex}
+.meter i{display:block;height:100%}.meter .o{background:var(--ok)}.meter .f{background:var(--fix)}
+.prog b{white-space:nowrap;color:var(--ink)}
+main{padding:14px 0 60px}
+details.st{background:var(--paper);border:1px solid var(--line);border-radius:16px;margin:0 0 10px;box-shadow:0 2px 0 var(--line)}
+details.st[data-s=ok]{border-left:6px solid var(--ok)}details.st[data-s=fix]{border-left:6px solid var(--fix)}
+summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:10px;align-items:center;min-height:56px}
+summary::-webkit-details-marker{display:none}
+.num{font-weight:800;color:var(--soft);text-align:right}
+.tt{font-weight:800;font-size:17px;line-height:1.25}
+.meta{display:block;font-weight:500;font-size:13px;color:var(--soft)}
+.tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--chip);white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.fix{background:var(--fixbg);color:var(--fix)}
+.body{padding:0 18px 18px}
+.pg{font-family:Lora,Georgia,serif;font-size:17px;line-height:1.7;margin:0 0 12px;display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:6px}
+.pg span{font-family:Nunito,sans-serif;font-size:13px;font-weight:800;color:var(--sky);padding-top:4px}
+h3{font-size:15px;margin:18px 0 8px;color:var(--soft);font-weight:800}
+.q{margin:0 0 12px}.q p{margin:0 0 4px;font-weight:700}
+.q small{font-weight:600;color:var(--soft)}
+.q ul{margin:0;padding:0;list-style:none}
+.q li{padding:4px 10px;border-radius:10px;margin:2px 0}
+.q li.c{background:var(--okbg);color:var(--ok);font-weight:700}
+.q li.c::after{content:"  ✓ дұрыс жауап";font-size:13px}
+.open{background:var(--chip);border-radius:12px;padding:10px 14px;font-weight:700}
+.act{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+.act .row button{flex:1 1 140px}
+.act button[data-v=ok][aria-pressed=true]{background:var(--ok);color:#fff;border-color:var(--ok)}
+.act button[data-v=fix][aria-pressed=true]{background:var(--fix);color:#fff;border-color:var(--fix)}
+textarea{width:100%;font:inherit;font-size:16px;min-height:84px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.empty{text-align:center;color:var(--soft);padding:40px 0}
+#copyBox{display:none;width:100%;min-height:160px;margin-top:10px}
+.toast{min-height:1.5em;font-size:14px;color:var(--ok);font-weight:700;margin-top:6px}
+footer{color:var(--soft);font-size:14px;padding:0 0 40px}
+@media(max-width:600px){header{grid-template-columns:1fr}header svg{max-width:220px;order:-1}summary{grid-template-columns:2em minmax(0,1fr)}summary .tag{grid-column:2;justify-self:start}}
+@media(prefers-reduced-motion:no-preference){details.st[open] .body{animation:in .2s ease-out}@keyframes in{from{opacity:0;transform:translateY(-4px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div>
+  <h1>100 ертегі: балаларға көрсетпес бұрын оқып шығыңыз</h1>
+  <p class="lead">Әр ертегінің мәтіні, үш тест сұрағы (дұрыс жауабы жасылмен белгіленген) және ауызша сұрағы осында. Барлығы тексеріліп, сайтта жарияланды.</p>
+ </div>
+ <svg viewBox="0 0 200 130" role="img" aria-label="Қағаздан қиылған ашық кітап, үстінде таулар мен шырша">
+  <path d="M20 104 C60 92 90 98 100 108 C110 98 140 92 180 104 L180 116 C140 104 112 110 100 120 C88 110 60 104 20 116Z" fill="#e7dcc6"/>
+  <path d="M24 100 C60 88 90 94 100 104 L100 112 C88 102 60 96 24 108Z" fill="#fffdf8" stroke="#eadfca"/>
+  <path d="M176 100 C140 88 110 94 100 104 L100 112 C112 102 140 96 176 108Z" fill="#fffdf8" stroke="#eadfca"/>
+  <path d="M34 98 L70 40 L92 74 L110 50 L150 98Z" fill="#a9d8e6"/>
+  <path d="M62 54 L70 40 L78 53 L72 50 L67 55Z" fill="#fff"/>
+  <path d="M40 100 C70 80 120 78 166 100Z" fill="#9fd3a8"/>
+  <path d="M128 92 L138 64 L148 92Z" fill="#3f8a66"/><rect x="136" y="92" width="4" height="6" fill="#7a5a3a"/>
+  <path d="M58 98 h18 v-12 l-9 -7 l-9 7Z" fill="#f6b894"/><rect x="64" y="90" width="6" height="8" fill="#c8603c"/>
+  <circle cx="160" cy="30" r="10" fill="#f6b894"/>
+ </svg>
+</header>
+
+<section class="how">
+ <b>Қалай тексересіз:</b>
+ <ol>
+  <li>Ертегінің атауын басып, мәтінін және сұрақтарын оқыңыз.</li>
+  <li>Бәрі дұрыс болса, «Дұрыс» батырмасын басыңыз. Қате болса, «Түзету керек» деп, не түзету керегін жазыңыз (мысалы, «3-бетте "бұтаның арасынан" деген дұрыс емес»).</li>
+  <li>Белгілер осы құрылғыда сақталады. Соңында «Ескертулерді көшіру» батырмасын басып, мәтінді чатқа қойыңыз. Мен бәрін түзетіп, дұрыстарын жариялаймын.</li>
+ </ol>
+</section>
+
+<div class="bar">
+ <div class="row">
+  <input type="search" id="q" placeholder="Атауы не мәтіні бойынша іздеу" aria-label="Іздеу">
+  <button class="btn main" id="copy" type="button">Ескертулерді көшіру</button>
+ </div>
+ <div class="seg" id="kind" role="group" aria-label="Түрі">
+  <button data-v="all" aria-pressed="true">Барлығы</button>
+  <button data-v="folk" aria-pressed="false">Халық ертегілері</button>
+  <button data-v="original" aria-pressed="false">Төл ертегілер</button>
+ </div>
+ <div class="seg" id="state" role="group" aria-label="Күйі">
+  <button data-v="all" aria-pressed="true">Кез келген</button>
+  <button data-v="none" aria-pressed="false">Тексерілмеген</button>
+  <button data-v="fix" aria-pressed="false">Түзету керек</button>
+  <button data-v="ok" aria-pressed="false">Дұрыс</button>
+ </div>
+ <div class="prog"><span class="meter" aria-hidden="true"><i class="o" id="mo"></i><i class="f" id="mf"></i></span><b id="cnt">Жүктеліп жатыр…</b></div>
+ </div>
+<div class="toast" id="toast" role="status"></div>
+<textarea id="copyBox" readonly aria-label="Көшіруге арналған ескертулер"></textarea>
+
+<main id="list"><p class="empty">Ертегілер жүктеліп жатыр…</p></main>
+<footer>Мәтіндерді ЖИ (Claude) жазды. Халық ертегілері балаларға арнап қысқартылып, жұмсартылған. Жас тобы мен оқу ұзақтығы сайттағыдай көрсетілген.</footer>
+</div>
+
+<script>
+{
+const KEY = 'ertegi-review:v1';
+const FOCUS = { action: 'Кейіпкердің әрекеті', sequence: 'Оқиғаның реті', main_idea: 'Негізгі ой' };
+let stories = [], marks = {}, kind = 'all', state = 'all';
+try { marks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { marks = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const list = $('list');
+
+function tag(id) {
+  const m = marks[id];
+  if (m && m.s === 'ok') return '<span class="tag ok">Дұрыс</span>';
+  if (m && m.s === 'fix') return '<span class="tag fix">Түзету керек</span>';
+  return '<span class="tag">Тексерілмеген</span>';
+}
+function card(s) {
+  const m = marks[s.id] || {};
+  const pages = s.pages.map((p, i) => `<p class="pg"><span>${i + 1}-бет</span>${esc(p)}</p>`).join('');
+  const qs = s.questions.map((q, i) => `<div class="q"><p>${i + 1}. ${esc(q.q)} <small>(${FOCUS[q.f] || ''}, ${q.p}-бет)</small></p><ul>${q.o.map((o, j) => `<li class="${j === q.c ? 'c' : ''}">${'АӘБ'[j]}) ${esc(o)}</li>`).join('')}</ul></div>`).join('');
+  return `<details class="st" id="${esc(s.id)}" data-s="${m.s || ''}">
+   <summary><span class="num">${s.n}</span><span class="tt">${esc(s.title)}<span class="meta">${s.kind === 'folk' ? 'Халық ертегісі' : 'Төл ертегі'} · ${esc(s.age)} · ${s.minutes} мин · ${s.pages.length} бет</span></span>${tag(s.id)}</summary>
+   <div class="body">${pages}<h3>Тест сұрақтары</h3>${qs}<h3>Ауызша сұрақ</h3><p class="open">${esc(s.open)}</p>
+   <div class="act"><div class="row"><button class="btn" data-v="ok" aria-pressed="${m.s === 'ok'}">Дұрыс</button><button class="btn" data-v="fix" aria-pressed="${m.s === 'fix'}">Түзету керек</button></div>
+   <textarea placeholder="Не түзету керек? (міндетті емес)" aria-label="${esc(s.title)}: ескерту">${esc(m.n || '')}</textarea></div></div></details>`;
+}
+function visible(s) {
+  const m = marks[s.id] || {};
+  if (kind !== 'all' && (kind === 'folk') !== (s.kind === 'folk')) return false;
+  if (state === 'none' && m.s) return false;
+  if ((state === 'ok' || state === 'fix') && m.s !== state) return false;
+  const t = $('q').value.trim().toLowerCase();
+  return !t || (s.title + ' ' + s.pages.join(' ')).toLowerCase().includes(t);
+}
+function render() {
+  const open = new Set([...list.querySelectorAll('details[open]')].map((d) => d.id));
+  const vis = stories.filter(visible);
+  list.innerHTML = vis.length ? vis.map(card).join('') : '<p class="empty">Бұл сүзгіге сәйкес ертегі жоқ.</p>';
+  for (const id of open) { const d = document.getElementById(id); if (d) d.open = true; }
+  counts();
+}
+function counts() {
+  const ok = stories.filter((s) => marks[s.id]?.s === 'ok').length;
+  const fix = stories.filter((s) => marks[s.id]?.s === 'fix').length;
+  const n = stories.length || 1;
+  $('mo').style.width = (ok / n * 100) + '%'; $('mf').style.width = (fix / n * 100) + '%';
+  $('cnt').textContent = `Тексерілді: ${ok + fix} / ${stories.length} · түзету керек: ${fix}`;
+}
+function openFromHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const d = id && document.getElementById(id);
+  if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView({ block: 'start' }); }
+}
+function segment(el, set) {
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of el.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    set(b.dataset.v); render();
+  });
+}
+segment($('kind'), (v) => { kind = v; });
+segment($('state'), (v) => { state = v; });
+$('q').addEventListener('input', render);
+list.addEventListener('click', (e) => {
+  const b = e.target.closest('.act button'); if (!b) return;
+  const d = b.closest('details'); const m = marks[d.id] || (marks[d.id] = {});
+  m.s = m.s === b.dataset.v ? '' : b.dataset.v;
+  for (const x of d.querySelectorAll('.act button')) x.setAttribute('aria-pressed', String(x.dataset.v === m.s));
+  d.dataset.s = m.s; d.querySelector('summary .tag').outerHTML = tag(d.id);
+  save(); counts();
+});
+list.addEventListener('input', (e) => {
+  if (e.target.tagName !== 'TEXTAREA') return;
+  const d = e.target.closest('details'); const m = marks[d.id] || (marks[d.id] = {});
+  m.n = e.target.value; save();
+});
+$('copy').addEventListener('click', async () => {
+  const lines = stories.filter((s) => marks[s.id]?.s || marks[s.id]?.n?.trim()).map((s) => {
+    const m = marks[s.id];
+    const st = m.s === 'ok' ? 'Дұрыс' : m.s === 'fix' ? 'Түзету керек' : 'Ескерту';
+    return `${s.n}. ${s.title} (${s.id}) — ${st}${m.n?.trim() ? ': ' + m.n.trim() : ''}`;
+  });
+  const none = stories.filter((s) => !marks[s.id]?.s).length;
+  const text = `Ертегілерді тексеру нәтижесі. Тексерілмегені: ${none}.\n` + (lines.join('\n') || 'Әзірге белгі жоқ.');
+  const box = $('copyBox'); box.value = text;
+  try { await navigator.clipboard.writeText(text); $('toast').textContent = 'Көшірілді. Енді мәтінді чатқа қойыңыз.'; box.style.display = 'none'; }
+  catch (e) { box.style.display = 'block'; box.focus(); box.select(); $('toast').textContent = 'Төмендегі мәтінді белгілеп, көшіріп алыңыз.'; }
+});
+window.addEventListener('hashchange', openFromHash);
+fetch('stories.json').then((r) => r.json()).then((d) => { stories = d.filter((s) => !s.missing); render(); openFromHash(); })
+  .catch(() => { list.innerHTML = '<p class="empty">Ертегілер жүктелмеді. Бетті қайта ашып көріңіз.</p>'; });
+}
+</script>
+</body>
+</html>
