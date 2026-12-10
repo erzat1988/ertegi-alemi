@@ -21,6 +21,7 @@ const auth = require('./lib/auth');
 const repo = require('./lib/repo');
 const stats = require('./lib/admin-stats');
 const village = require('./lib/village');
+const adminAuth = require('./lib/admin-auth');
 const { config: ai, transcribe } = require('./lib/openai');
 const content = require('./lib/content');
 const { coverSvg } = require('./lib/cover');
@@ -314,14 +315,15 @@ app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id
 app.post('/api/village/block', (req, res) => vres(res, village.block(req.user.id, req.body && req.body.id)));
 
 // ------------------------------------------------------------------ Әкімші (редактор)
+// Кіру: логин-пароль (cookie-сессия) немесе X-Admin-Token. Бірінші рет логин ADMIN_TOKEN арқылы орнатылады.
+adminAuth.routes(app, ADMIN_TOKEN);
 function requireAdmin(req, res, next) {
-  if (!ADMIN_TOKEN) return res.status(403).json({ error: 'Әкімші бөлімі өшірулі: .env ішінде ADMIN_TOKEN орнатыңыз.' });
-  const t = String(req.get('X-Admin-Token') || '');
-  const ok = t.length === ADMIN_TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(ADMIN_TOKEN));
-  if (!ok) return res.status(401).json({ error: 'Әкімші кілті дұрыс емес.' });
+  if (!adminAuth.allowed(req, ADMIN_TOKEN)) return res.status(401).json({ error: 'Әкімші ретінде кіріңіз.', code: 'admin_auth' });
   next();
 }
 app.use('/api/admin', auth.rateLimit('admin', 300, 600000), requireAdmin);
+app.post('/api/admin/account', adminAuth.changePassword);
+app.get('/api/admin/me', (req, res) => res.json({ login: adminAuth.login() }));
 
 app.get('/api/admin/overview', (req, res) => res.json({ ...stats.overview(), village: village.adminStats(), demo: DEMO }));
 app.put('/api/admin/village/goal', (req, res) => {

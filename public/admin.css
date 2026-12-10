@@ -66,3 +66,5 @@
 .goal-form input { width: 120px; min-height: 40px; font: inherit; padding: 0 10px; border-radius: 10px; border: 1px solid #C9BDA4; }
 .tag.ok { background: #4F8A5B; color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
 .sub-title { font-size: 15px; margin: 14px 0 6px; }
+
+[hidden] { display: none !important; }

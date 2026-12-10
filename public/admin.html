@@ -18,15 +18,33 @@
     <button data-tab="overview">Шолу</button>
     <button data-tab="users">Балалар</button>
     <button data-tab="stories">Ертегілер</button>
+    <button data-tab="account">Баптау</button>
   </nav>
   <main class="app admin-main" id="admin">
-    <form class="q-card login" id="tokenForm">
+    <form class="q-card login" id="loginForm" hidden>
       <h1>Әкімші беті</h1>
-      <p class="muted">Серверде <code>.env</code> ішіндегі <code>ADMIN_TOKEN</code> мәнін жазыңыз.</p>
-      <label class="field-label" for="token">Әкімші кілті</label>
-      <input class="input" id="token" type="password" autocomplete="off" required>
-      <p class="notice error" id="tokenErr" hidden></p>
+      <label class="field-label" for="login">Логин</label>
+      <input class="input" id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label class="field-label" for="password">Құпия сөз</label>
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="notice error" id="loginErr" role="alert" hidden></p>
       <button class="btn btn-green btn-block" style="margin-top:12px">Кіру</button>
+      <button class="link-btn" type="button" id="toSetup" style="margin-top:14px">Құпия сөзді ұмыттым</button>
+    </form>
+    <form class="q-card login" id="setupForm" hidden>
+      <h1 id="setupTitle">Логин мен құпия сөз ойлап табыңыз</h1>
+      <p class="muted" id="setupNote">Бұл бір рет қана керек. Әкімші кілтін Render-дегі <b>Environment → ADMIN_TOKEN</b> жолынан көшіріп алыңыз.</p>
+      <label class="field-label" for="setupToken">Әкімші кілті (ADMIN_TOKEN)</label>
+      <input class="input" id="setupToken" type="password" autocomplete="off" required>
+      <label class="field-label" for="setupLogin">Жаңа логин</label>
+      <input class="input" id="setupLogin" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="40" required>
+      <label class="field-label" for="setupPass">Жаңа құпия сөз (кемінде 10 таңба)</label>
+      <input class="input" id="setupPass" name="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      <label class="field-label" for="setupPass2">Құпия сөзді қайталаңыз</label>
+      <input class="input" id="setupPass2" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      <p class="notice error" id="setupErr" role="alert" hidden></p>
+      <button class="btn btn-green btn-block" style="margin-top:12px">Сақтап, кіру</button>
+      <button class="link-btn" type="button" id="toLogin" style="margin-top:14px" hidden>← Логинмен кіру</button>
     </form>
   </main>
   <script src="/admin.js" defer></script>

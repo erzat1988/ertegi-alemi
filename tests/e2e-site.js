@@ -244,12 +244,26 @@ async function readAndQuiz(page, id, answers, oralText) {
   // ---------------- редактор
   const { ctx: ca, page: pa } = await newPage(1100);
   await pa.goto(BASE + '/admin.html');
-  await pa.fill('#token', 'wrong');
-  await pa.click('#tokenForm button');
-  await pa.waitForSelector('#tokenErr:not([hidden])');
-  await pa.fill('#token', ADMIN);
-  await pa.click('#tokenForm button');
+  // Бірінші рет: кілтпен логин мен құпия сөз орнату
+  await pa.waitForSelector('#setupForm:not([hidden])');
+  await pa.fill('#setupToken', 'wrong'); await pa.fill('#setupLogin', 'erzat');
+  await pa.fill('#setupPass', 'ertegi-admin-pass'); await pa.fill('#setupPass2', 'ertegi-admin-pass');
+  await pa.click('#setupForm button[type=submit], #setupForm .btn-green');
+  await pa.waitForSelector('#setupErr:not([hidden])');
+  await pa.fill('#setupToken', ADMIN);
+  await pa.click('#setupForm .btn-green');
   await pa.waitForSelector('#goalForm'); // әкімші беті шолудан ашылады (ауыл бөлімімен)
+  // Шығып, логин-парольмен қайта кіру
+  await pa.click('#logout');
+  await pa.waitForSelector('#loginForm:not([hidden])');
+  await pa.fill('#login', 'erzat'); await pa.fill('#password', 'wrong-password-1');
+  await pa.click('#loginForm .btn-green');
+  await pa.waitForSelector('#loginErr:not([hidden])');
+  await pa.fill('#password', 'ertegi-admin-pass');
+  await pa.click('#loginForm .btn-green');
+  await pa.waitForSelector('#goalForm');
+  await pa.reload(); await pa.waitForSelector('#goalForm'); // сессия сақталады
+  ok('admin: first-time setup with key, logout, login with password');
   await pa.click('[data-tab=stories]');
   await pa.waitForSelector('.admin-list');
   const counts = await pa.$$eval('.stats .stat b', (b) => b.map((x) => Number(x.textContent)));

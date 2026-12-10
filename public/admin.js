@@ -4,7 +4,6 @@
   const $ = (id) => document.getElementById(id);
   const root = $('admin');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let token = sessionStorage.getItem('ertegi-admin') || '';
   let catalog = null;
   let filter = 'all';
   let query = '';
@@ -14,7 +13,8 @@
   const SCENES = ['steppe', 'forest', 'mountain', 'lake', 'village', 'night', 'desert'];
 
   async function api(path, opts = {}) {
-    const init = { ...opts, headers: { 'X-Admin-Token': token, ...(opts.headers || {}) } };
+    const init = { ...opts, credentials: 'same-origin', headers: { ...(opts.headers || {}) } };
+    if (init.method && init.method !== 'GET') init.headers['X-Ertegi'] = '1';
     if (opts.json !== undefined) {
       init.method = init.method || 'POST';
       init.headers['Content-Type'] = 'application/json';
@@ -23,16 +23,46 @@
     }
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && data.code === 'admin_auth') { showLogin(); throw new Error(data.error); }
     if (!res.ok) { const e = new Error(data.error || 'Қате'); e.status = res.status; throw e; }
     return data;
   }
 
-  $('tokenForm').onsubmit = async (e) => {
-    e.preventDefault();
-    token = $('token').value.trim();
-    try { await load(); sessionStorage.setItem('ertegi-admin', token); } catch (err) { $('tokenErr').textContent = err.message; $('tokenErr').hidden = false; }
+  // ---------- Кіру ----------
+  const forms = { login: $('loginForm'), setup: $('setupForm') };
+  function showLogin() {
+    $('tabs').hidden = true; $('logout').hidden = true;
+    root.replaceChildren(forms.login); forms.login.hidden = false; $('login').focus();
+  }
+  function showSetup(first) {
+    $('tabs').hidden = true; $('logout').hidden = true;
+    root.replaceChildren(forms.setup); forms.setup.hidden = false;
+    $('setupTitle').textContent = first ? 'Логин мен құпия сөз ойлап табыңыз' : 'Жаңа құпия сөз қою';
+    $('setupNote').textContent = (first ? 'Бұл бір рет қана керек. ' : 'Құпия сөзді ұмытсаңыз, кілт арқылы жаңасын қоясыз. ')
+      + 'Әкімші кілтін Render-дегі Environment → ADMIN_TOKEN жолынан көшіріп алыңыз.';
+    $('toLogin').hidden = first;
+    $('setupToken').focus();
+  }
+  const showErr = (id, msg) => { $(id).textContent = msg; $(id).hidden = false; };
+  forms.login.onsubmit = async (e) => {
+    e.preventDefault(); $('loginErr').hidden = true;
+    try {
+      await api('/api/admin-auth/login', { method: 'POST', json: { login: $('login').value, password: $('password').value } });
+      $('password').value = ''; await load();
+    } catch (err) { showErr('loginErr', err.message); }
   };
-  $('logout').onclick = () => { sessionStorage.removeItem('ertegi-admin'); location.reload(); };
+  forms.setup.onsubmit = async (e) => {
+    e.preventDefault(); $('setupErr').hidden = true;
+    if ($('setupPass').value !== $('setupPass2').value) return showErr('setupErr', 'Екі құпия сөз бірдей емес.');
+    try {
+      await api('/api/admin-auth/setup', { method: 'POST', json: { token: $('setupToken').value.trim(), login: $('setupLogin').value, password: $('setupPass').value } });
+      for (const id of ['setupToken', 'setupPass', 'setupPass2']) $(id).value = '';
+      await load();
+    } catch (err) { showErr('setupErr', err.message); }
+  };
+  $('toSetup').onclick = () => showSetup(false);
+  $('toLogin').onclick = showLogin;
+  $('logout').onclick = async () => { await api('/api/admin-auth/logout', { method: 'POST', json: {} }).catch(() => {}); showLogin(); };
 
   let tab = 'overview';
   const fmtDate = (t) => t ? new Date(t).toLocaleString('kk-KZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
@@ -57,6 +87,7 @@
     document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'));
     if (t === 'overview') return renderOverview().catch(fail);
     if (t === 'users') return renderUsers().catch(fail);
+    if (t === 'account') return renderAccount().catch(fail);
     renderList();
   }
   function fail(e) { root.innerHTML = `<p class="notice error">${esc(e.message)}</p>`; }
@@ -321,5 +352,41 @@
 
   async function reloadCatalog() { catalog = await api('/api/admin/catalog'); }
 
-  if (token) load().catch(() => { sessionStorage.removeItem('ertegi-admin'); token = ''; });
+  async function renderAccount() {
+    const me = await api('/api/admin/me');
+    root.innerHTML = `
+      <h1>Баптау</h1>
+      <form class="q-card login" id="pwForm">
+        <h2 class="section-title">Логин мен құпия сөзді ауыстыру</h2>
+        <label class="field-label" for="pwLogin">Логин</label>
+        <input class="input" id="pwLogin" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(me.login || '')}" minlength="3" maxlength="40" required>
+        <label class="field-label" for="pwCur">Қазіргі құпия сөз</label>
+        <input class="input" id="pwCur" type="password" autocomplete="current-password" required>
+        <label class="field-label" for="pwNew">Жаңа құпия сөз (кемінде 10 таңба)</label>
+        <input class="input" id="pwNew" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+        <label class="field-label" for="pwNew2">Жаңа құпия сөзді қайталаңыз</label>
+        <input class="input" id="pwNew2" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+        <p class="notice" id="pwMsg" role="status" hidden></p>
+        <button class="btn btn-green btn-block" style="margin-top:12px">Сақтау</button>
+      </form>`;
+    $('pwForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = (t, bad) => { $('pwMsg').textContent = t; $('pwMsg').classList.toggle('error', Boolean(bad)); $('pwMsg').hidden = false; };
+      if ($('pwNew').value !== $('pwNew2').value) return msg('Екі құпия сөз бірдей емес.', true);
+      try {
+        await api('/api/admin/account', { method: 'POST', json: { current: $('pwCur').value, login: $('pwLogin').value, password: $('pwNew').value } });
+        for (const id of ['pwCur', 'pwNew', 'pwNew2']) $(id).value = '';
+        msg('Сақталды. Басқа құрылғылардағы кіру жабылды.');
+      } catch (err) { msg(err.message, true); }
+    };
+  }
+
+  (async () => {
+    try {
+      const st = await (await fetch('/api/admin-auth/status', { credentials: 'same-origin' })).json();
+      if (st.loggedIn) await load();
+      else if (!st.configured) showSetup(true);
+      else showLogin();
+    } catch (e) { fail(e); }
+  })();
 })();
