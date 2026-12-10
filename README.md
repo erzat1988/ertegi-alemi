@@ -76,7 +76,7 @@ npm start
 | `OPENAI_TEXT_MODEL` | Барлық мәтін жұмысына ортақ модель |
 | `OPENAI_STORY_MODEL` | Ертегі жазу |
 | `OPENAI_QUIZ_MODEL` | Тесті жоқ ертегіге тест құрастыру |
-| `OPENAI_GRADE_MODEL` | Ауызша жауапты бағалау |
+| `OPENAI_GRADE_MODEL` | Ауызша жауапты бағалау (әдепкісі `gpt-4.1`: қазақша пікірі тазарақ, бір жауапқа шамамен 0,4 цент) |
 | `OPENAI_TRANSCRIBE_MODEL` | Дыбысты мәтінге айналдыру |
 
 ### Дайын жобалар (`data/drafts/`)
