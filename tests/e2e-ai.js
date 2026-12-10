@@ -22,7 +22,12 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); };
   await p.screenshot({ path: `${S}/29-zhana-ertegi-mukaba.png` });
   while (await p.$('#nextBtn')) await p.click('#nextBtn');
   await p.click('#finishBtn');
-  for (const a of [1, 0, 2]) { await p.waitForSelector('.option'); await p.click(`.option[data-i="${a}"]`); await p.click('#qNext'); }
+  // Дұрыс жауаптарды сервердің деректер қорынан аламыз (ертегінің тесті дайын болса да, ЖИ құрастырса да жарайды)
+  const { DatabaseSync } = require('node:sqlite');
+  const quizRow = new DatabaseSync(process.env.DB_FILE || require('path').resolve(__dirname, '../data/ertegi.db'), { readOnly: true })
+    .prepare("SELECT quiz_json FROM stories WHERE id = 'dombyra'").get();
+  const answers = quizRow && quizRow.quiz_json ? JSON.parse(quizRow.quiz_json).questions.map((q) => q.correct ?? q.correct_index) : [1, 0, 2];
+  for (const a of answers) { await p.waitForSelector('.option'); await p.click(`.option[data-i="${a}"]`); await p.click('#qNext'); }
   await p.waitForSelector('#recStart'); await p.click('#recStart'); await p.waitForSelector('#recStop');
   await p.waitForTimeout(1500); await p.click('#recStop'); await p.click('#recSend');
   await p.waitForFunction(() => document.getElementById('answerText')?.value.length > 10);
