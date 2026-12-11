@@ -368,7 +368,7 @@ const GAMES = {
     f.status('Аттар сапқа тұрып жатыр…');
     let d;
     try { d = await api('/api/village/baige'); } catch (e) { f.status(e.message); return; }
-    const riders = [{ name: 'Сенің атың', pages: d.me.pages, me: true }, ...d.riders.map((r) => ({ name: r.nickname.replace(/ \d+$/, ''), pages: r.pages }))];
+    const riders = [{ name: 'Сенің атың', pages: d.me.pages, me: true }, ...d.riders.map((r) => ({ name: r.nickname.replace(/^(\p{L}+ \p{L}+) [1-9]\d$/u, '$1'), pages: r.pages }))];
     const bots = [['Қарлығаштың тайы', 6], ['Ауылдың құла аты', 14], ['Жүйрік торы', 24]];
     for (const [n, p] of bots) if (riders.length < 4) riders.push({ name: n, pages: p });
     const max = Math.max(1, ...riders.map((r) => r.pages));

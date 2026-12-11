@@ -6,7 +6,8 @@ import { playGame } from './games.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const short = (n) => String(n).replace(/ \d+$/, '');
+// Бұрынғы автоматты аттардың («Батыл Бота 43») санын ғана қысқартамыз; бала өзі жазған атқа тимейміз
+const short = (n) => String(n).replace(/^(\p{L}+ \p{L}+) [1-9]\d$/u, '$1');
 const MAX_REC_SECONDS = 90;
 function el(tag, cls, text, attrs = {}) {
   const e = document.createElement(tag);

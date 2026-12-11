@@ -10,7 +10,8 @@ const LANTERN_R = 7.4;
 const nearRing = (r) => [...RINGS, LANTERN_R].some((R) => Math.abs(r - R) < 1.9);
 const PART_IDS = ['kerege', 'uyq', 'shanyraq', 'tuyrlyq', 'esik', 'baskur', 'tekemet', 'sandyq', 'dombyra', 'tutin'];
 const hasPart = (p, id) => (p.parts ? p.parts.includes(id) : PART_IDS.indexOf(id) < p.level);
-const short = (n) => String(n).replace(/ \d+$/, '');
+// Бұрынғы автоматты аттардың («Батыл Бота 43») санын ғана қысқартамыз; бала өзі жазған атқа тимейміз
+const short = (n) => String(n).replace(/^(\p{L}+ \p{L}+) [1-9]\d$/u, '$1');
 const BOOK_COLORS = ['#C4473A', '#2F6DB0', '#4F8A5B', '#E9A93B', '#8E2E25', '#1E2547'];
 
 // ------------------------------------------------------------ Сахна
@@ -158,6 +159,7 @@ function makeYurt(p) {
 }
 
 function makeLabel(text, me) {
+  if (text.length > 14) text = text.slice(0, 13) + '…'; // ұзын ат ауылдағы белгіні тым кеңейтпесін
   const c = document.createElement('canvas'); const g = c.getContext('2d');
   const font = '800 44px Nunito, system-ui, sans-serif';
   g.font = font; const w = Math.ceil(g.measureText(text).width) + 48;

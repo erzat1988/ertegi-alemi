@@ -101,9 +101,23 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   await p1.screenshot({ path: `${SHOTS}/20-qosh-keldin.png` });
   // қате: құпия сөздер сәйкес емес
   await p1.goto(BASE + '/#/register');
-  await p1.waitForSelector('[data-nick]');
+  await p1.waitForSelector('#nickInput');
   await checkFit(p1, 'register-1');
-  await p1.click('[data-nick]');
+  // Бала атын өзі жазады: лайықсыз, қысқа, бос емес аттар өтпейді
+  assert(await p1.isDisabled('#nickNext'), 'next disabled while empty');
+  const badNick = async (n, text) => {
+    await p1.fill('#nickInput', n); await p1.click('#nickNext');
+    await p1.waitForFunction((t) => { const m = document.getElementById('nickMsg'); return m && !m.hidden && m.textContent.includes(t); }, text);
+    assert(await p1.$('#nickInput'), 'stays on name step for ' + n);
+  };
+  await badNick('ab', 'кемінде 3');
+  await badNick('Admin', 'алуға болмайды');
+  await badNick('87011234567 Ай', 'телефон');
+  await badNick('Сука', 'лайық емес');
+  await badNick('Ай гүл!', 'тек әріп');
+  const myNick = `Айгүл-кітапқұмар ${Math.floor(Math.random() * 90 + 10)}`;
+  await p1.fill('#nickInput', myNick);
+  await p1.waitForFunction(() => document.getElementById('nickMsg').textContent.includes('алуға болады'));
   await p1.screenshot({ path: `${SHOTS}/21-tirkelu-at.png` });
   await p1.click('#nickNext');
   await p1.fill('#pw1', 'ertegi123'); await p1.fill('#pw2', 'ertegi124');
@@ -125,7 +139,8 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   assert((await p1.textContent('#ornNum')).trim() === '0', 'new child starts with 0 ою');
   await checkFit(p1, 'village');
   await p1.screenshot({ path: `${SHOTS}/23-auyl.png` });
-  ok(`registered: ${nick1} → village`);
+  assert(nick1 === myNick, 'own typed nickname kept: ' + nick1);
+  ok(`registered with own name: ${nick1} → village`);
 
   // Ертегі үйі: іздеу мен сүзгі
   const total = await p1.evaluate(async () => (await (await fetch('/api/stories?size=100')).json()).total);
@@ -164,7 +179,7 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   await p1b.fill('#nick', nick1); await p1b.fill('#pw', 'wrongpass');
   await p1b.click('#loginBtn');
   await p1b.waitForSelector('.notice.error');
-  await p1b.fill('#nick', nick1); await p1b.fill('#pw', 'ertegi123');
+  await p1b.fill('#nick', nick1.toLocaleUpperCase('kk')); await p1b.fill('#pw', 'ertegi123'); // кіргенде регистр маңызды емес
   await p1b.click('#loginBtn');
   await villageReady(p1b);
   await p1b.click('#dLib'); await p1b.waitForSelector(LIB);
@@ -186,6 +201,11 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
 
   // ---------------- 2-бала (360 px): жоғары ұпай → бірінші орын
   const { ctx: c2, page: p2 } = await newPage(360);
+  // Басқа бала дәл сол атты (басқа регистрмен) ала алмайды
+  await p2.goto(BASE + '/#/register'); await p2.waitForSelector('#nickInput');
+  await p2.fill('#nickInput', nick1.toLocaleLowerCase('kk')); await p2.click('#nickNext');
+  await p2.waitForFunction(() => document.getElementById('nickMsg').textContent.includes('басқа бала алып қойды'));
+  ok('taken name refused (case-insensitive)');
   const u2 = await register(p2, 'qoian2024');
   const t2a = await readAndQuiz(p2, 'qarlygash', [1, 2, 0], 'Ол балаларды қорғағысы келді.');
   assert(/60\s*ою \/ 60/.test(t2a), 'u2 qarlygash 60');
@@ -314,8 +334,20 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   await pa.screenshot({ path: `${SHOTS}/28-redaktor-ertegi.png`, fullPage: true });
   ok(`admin: counts ${counts.join('/')}, unpublish/edit/publish works`);
 
-  // Балаларды таңдап өшіру және тазалау
+  // Орынсыз атты әкімші өзгертеді
   await pa.click('[data-tab=users]');
+  await pa.waitForSelector('[data-pick]');
+  await pa.click(`[data-user]:text-is("${nick1}")`);
+  await pa.waitForSelector('#renameForm');
+  await pa.fill('#newNick', 'admin'); await pa.click('#renameForm button');
+  await pa.waitForSelector('#renameMsg.error');
+  await pa.fill('#newNick', 'Жаңа Айгүл'); await pa.click('#renameForm button');
+  await pa.waitForSelector('#renameMsg.ok');
+  const relog = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ertegi': '1' }, body: JSON.stringify({ nickname: 'жаңа айгүл', password: 'jana-soz-7' }) })).status;
+  assert(relog === 200, 'child logs in with renamed nickname: ' + relog);
+  ok('admin: rename refuses bad name, renamed child can log in');
+  await pa.click('#back');
+  // Балаларды таңдап өшіру және тазалау
   await pa.waitForSelector('[data-pick]');
   const before = Number((await pa.textContent('h1 small')).replace(/\D/g, ''));
   assert(before >= 2, 'at least two children: ' + before);

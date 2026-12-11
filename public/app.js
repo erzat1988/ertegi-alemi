@@ -1,7 +1,7 @@
 /* «Ертегі әлемі» — браузер жағы (қарапайым JavaScript).
    API кілті мұнда ЖОҚ: барлық ЖИ сұраулары тек сервер арқылы өтеді.
    Оқу барысы мен нәтижелер серверде, баланың тіркелгісінде сақталады.
-   Тіркелуде шын аты-жөн сұралмайды: бала дайын бүркеншік ат таңдайды. */
+   Тіркелуде шын аты-жөн сұралмайды: бала өзіне ат ойлап табады (сервер оны тексереді). */
 (() => {
   'use strict';
 
@@ -165,36 +165,60 @@
   }
 
   async function renderRegister() {
-    const r = state.reg || (state.reg = { step: 1, options: [], nickname: null, error: null });
+    const r = state.reg || (state.reg = { step: 1, options: [], nickname: null, typed: '', error: null });
     if (r.step === 1 && !r.options.length) {
-      try { r.options = (await api('/api/auth/nicknames')).options; } catch (e) { r.error = e.message; }
+      try { r.options = (await api('/api/auth/nicknames')).options; } catch (e) { /* ұсыныстарсыз да жазуға болады */ }
     }
     if (r.step === 1) {
       mount(`
         <section class="auth">
           <h1>Тіркелу</h1>
-          ${guide('Өзіңе ертегі атын таңда! Шын атыңды жазудың керегі жоқ.')}
-          <div class="q-card">
+          ${guide('Өзіңе ат ойлап тап! Бұл атты ауылдағы балалар көреді, сондықтан шын аты-жөніңді, мекенжайыңды, телефоныңды жазба.')}
+          <form class="q-card" id="nickForm" novalidate>
             <div class="q-num">1-қадам / 2</div>
-            <p class="q-text" id="nickQ">Атыңды таңда</p>
-            <div class="options" role="radiogroup" aria-labelledby="nickQ">
-              ${r.options.map((n) => `<button class="option" role="radio" aria-checked="${r.nickname === n}" data-nick="${esc(n)}"><span class="mark">★</span><span>${esc(n)}</span></button>`).join('')}
+            <label class="q-text" for="nickInput">Атың қандай болады?</label>
+            <input class="input" id="nickInput" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false"
+              placeholder="Мысалы: Жұлдыз, Батыр_7, Кітапқұмар" value="${esc(r.typed)}" aria-describedby="nickHelp nickMsg">
+            <p class="muted small" id="nickHelp">3–20 таңба: әріп, сан, бос орын, «-» немесе «_».</p>
+            <p class="notice ${r.error ? 'error' : ''}" id="nickMsg" role="status" ${r.error ? '' : 'hidden'}>${esc(r.error || '')}</p>
+            ${r.options.length ? `<p class="muted small">Ойлап таба алмадың ба? Мына аттардың бірін ал:</p>
+            <div class="options nick-ideas">
+              ${r.options.map((n) => `<button type="button" class="option" data-nick="${esc(n)}"><span class="mark">★</span><span>${esc(n)}</span></button>`).join('')}
             </div>
-            ${r.error ? `<p class="notice error" role="alert">${esc(r.error)}</p>` : ''}
+            <button type="button" class="btn btn-ghost btn-block" id="moreNicks">🔁 Басқа ұсыныстар</button>` : ''}
             <div class="reader-nav">
-              <button class="btn btn-ghost" id="moreNicks">🔁 Басқа аттар</button>
-              <button class="btn btn-green" id="nickNext" ${r.nickname ? '' : 'disabled'}>Келесі →</button>
+              <a class="btn btn-ghost" href="#/welcome">← Артқа</a>
+              <button type="submit" class="btn btn-green" id="nickNext" ${r.typed.trim() ? '' : 'disabled'}>Келесі →</button>
             </div>
-          </div>
+          </form>
           <p class="center"><a href="#/login">Менде тіркелгі бар</a></p>
         </section>`, { tabs: false });
-      $app.querySelectorAll('[data-nick]').forEach((b) => b.addEventListener('click', () => {
-        r.nickname = b.dataset.nick;
-        $app.querySelectorAll('[data-nick]').forEach((o) => o.setAttribute('aria-checked', String(o === b)));
-        document.getElementById('nickNext').disabled = false;
-      }));
-      document.getElementById('moreNicks').onclick = () => { r.options = []; r.nickname = null; r.error = null; renderRegister(); };
-      document.getElementById('nickNext').onclick = () => { r.step = 2; r.error = null; renderRegister(); };
+      const input = document.getElementById('nickInput'), msg = document.getElementById('nickMsg'), next = document.getElementById('nickNext');
+      const show = (text, ok) => { msg.textContent = text; msg.hidden = !text; msg.className = 'notice ' + (ok ? 'ok' : 'error'); };
+      let timer, seq = 0;
+      const check = async () => {
+        const n = input.value; const my = ++seq;
+        if (!n.trim()) { show('', true); return null; }
+        try {
+          const out = await api('/api/auth/nick-check?n=' + encodeURIComponent(n));
+          if (my !== seq) return null;
+          show(out.ok ? `«${out.nickname}» бос, алуға болады!` : out.error, out.ok);
+          return out;
+        } catch (e) { if (my === seq) show(e.message, false); return null; }
+      };
+      input.oninput = () => { r.typed = input.value; r.error = null; seq++; show('', true); next.disabled = !input.value.trim(); clearTimeout(timer); timer = setTimeout(check, 400); };
+      $app.querySelectorAll('[data-nick]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.nick; input.oninput(); input.focus(); }));
+      const more = document.getElementById('moreNicks');
+      if (more) more.onclick = () => { r.options = []; renderRegister(); };
+      document.getElementById('nickForm').onsubmit = async (e) => {
+        e.preventDefault();
+        clearTimeout(timer); next.disabled = true;
+        const out = await check();
+        next.disabled = !input.value.trim();
+        if (!out || !out.ok) { input.focus(); return; }
+        r.nickname = out.nickname; r.typed = out.nickname; r.step = 2; r.error = null; renderRegister();
+      };
+      if (!r.typed) input.focus();
       return;
     }
     if (r.step === 2) {
@@ -235,7 +259,7 @@
           await refreshMe();
           renderRegister();
         } catch (err) {
-          if (err.data && err.data.code === 'taken') { r.step = 1; r.options = []; r.nickname = null; }
+          if (err.data && (err.data.code === 'taken' || err.data.code === 'nick')) { r.step = 1; r.options = []; r.nickname = null; }
           r.error = err.message;
           renderRegister();
         }

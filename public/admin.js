@@ -197,7 +197,7 @@
     root.innerHTML = `
       <h1>Балалар <small class="muted">(${d.total})</small></h1>
       <div class="filters">${Object.entries(SORT).map(([k, v]) => `<button class="filter ${usort === k ? 'on' : ''}" data-s="${k}">${v}</button>`).join('')}</div>
-      <input class="input" id="uq" type="search" placeholder="Бүркеншік ат бойынша іздеу…" value="${esc(uq)}">
+      <input class="input" id="uq" type="search" placeholder="Баланың аты бойынша іздеу…" value="${esc(uq)}">
       <div class="row pick-bar">
         <label class="check"><input type="checkbox" id="pickAll"> Осы беттегінің бәрі</label>
         <button class="btn btn-ghost btn-sm" id="delPicked" ${picked.size ? '' : 'disabled'}>Таңдалғандарды өшіру (${picked.size})</button>
@@ -301,14 +301,30 @@
       ${done.length ? `<h2 class="section-title">Ең жақсы нәтижелері</h2><ol class="mini">${done.map((p) => `<li><b>${esc(p.title)}</b><span>${p.bestPoints} ою · ${p.attempts} рет</span></li>`).join('')}</ol>` : ''}
       <h2 class="section-title">Барлық әрекеттері мен ауызша жауаптары</h2>
       ${attemptsTable(u.attempts, false)}
+      <form class="row rename" id="renameForm">
+        <label class="label" for="newNick">Атын өзгерту (ат орынсыз болса)</label>
+        <input class="input" id="newNick" maxlength="20" value="${esc(u.nickname)}" autocomplete="off">
+        <button class="btn btn-ghost" type="submit">Сақтау</button>
+        <p class="notice" id="renameMsg" hidden></p>
+      </form>
       <div class="danger">
         <h2 class="section-title">Тіркелгіні өшіру</h2>
-        <p class="muted">Баланың барлық деректері мен рейтингтегі орны біржола өшеді. Мысалы, орынсыз бүркеншік ат таңдалса.</p>
+        <p class="muted">Баланың барлық деректері мен рейтингтегі орны біржола өшеді. Атын ғана өзгерту керек болса, жоғарыдағы «Атын өзгерту» жолын қолданыңыз.</p>
         <button class="btn btn-ghost" id="del">Өшіру</button>
         <p class="notice error" id="delMsg" hidden></p>
       </div>`;
     window.scrollTo(0, 0);
     $('back').onclick = () => showTab('users');
+    $('renameForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const m = $('renameMsg');
+      try {
+        const r = await api(`/api/admin/users/${encodeURIComponent(u.id)}/nickname`, { method: 'PUT', json: { nickname: $('newNick').value } });
+        root.querySelector('h1').textContent = r.nickname;
+        m.textContent = `Сақталды. Бала енді «${r.nickname}» деген атпен кіреді.`; m.className = 'notice ok';
+      } catch (err) { m.textContent = err.message; m.className = 'notice error'; }
+      m.hidden = false;
+    };
     let armed = false;
     $('del').onclick = async () => {
       if (!armed) { armed = true; $('del').textContent = 'Растау: біржола өшіру'; $('del').classList.add('btn-danger'); return; }

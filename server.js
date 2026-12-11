@@ -79,18 +79,28 @@ app.get('/api/config', (req, res) => {
 app.get('/api/auth/nicknames', auth.rateLimit('nick', 60, 600000), (req, res) => {
   res.json({ options: auth.nicknameOptions(3) });
 });
+// Бала жазған атты алдын ала тексеру (бос па, лайық па)
+app.get('/api/auth/nick-check', auth.rateLimit('nickcheck', 120, 600000), (req, res) => {
+  const problem = auth.nicknameProblem(String(req.query.n || ''));
+  if (problem) return res.json({ ok: false, error: problem });
+  if (!auth.nickFree(String(req.query.n))) return res.json({ ok: false, error: 'Бұл атты басқа бала алып қойды. Басқасын ойлап тап.', code: 'taken' });
+  res.json({ ok: true, nickname: auth.cleanNickname(req.query.n) });
+});
 
 app.post('/api/auth/register', auth.rateLimit('register', 10, 3600000), wrap(async (req, res) => {
-  const { nickname, password } = req.body || {};
-  if (!auth.validNickname(nickname)) return res.status(400).json({ error: 'Бүркеншік атты тізімнен таңда.' });
+  const { password } = req.body || {};
+  const problem = auth.nicknameProblem(req.body && req.body.nickname);
+  if (problem) return res.status(400).json({ error: problem, code: 'nick' });
+  const nickname = auth.cleanNickname(req.body.nickname);
+  if (!auth.nickFree(nickname)) return res.status(409).json({ error: 'Бұл атты басқа бала алып қойды. Басқасын ойлап тап.', code: 'taken' });
   if (!auth.validPassword(password)) return res.status(400).json({ error: 'Құпия сөз кемінде 6 таңбадан тұрсын.' });
   const recoveryCode = auth.newRecoveryCode();
   const passHash = await auth.hashSecret(password);
   const recHash = await auth.hashSecret(auth.normRecovery(recoveryCode));
   let userId;
   try {
-    userId = Number(db.prepare('INSERT INTO users (nickname, pass_hash, recovery_hash, created_at) VALUES (?, ?, ?, ?)')
-      .run(nickname, passHash, recHash, Date.now()).lastInsertRowid);
+    userId = Number(db.prepare('INSERT INTO users (nickname, nick_key, pass_hash, recovery_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(nickname, auth.nickKey(nickname), passHash, recHash, Date.now()).lastInsertRowid);
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Бұл атты басқа бала алып қойды. Басқасын таңда.', code: 'taken' });
     throw e;
@@ -100,9 +110,8 @@ app.post('/api/auth/register', auth.rateLimit('register', 10, 3600000), wrap(asy
 }));
 
 app.post('/api/auth/login', auth.rateLimit('login', 20, 600000), wrap(async (req, res) => {
-  const nickname = String((req.body && req.body.nickname) || '').trim().replace(/\s+/g, ' ');
   const password = String((req.body && req.body.password) || '');
-  const u = db.prepare('SELECT id, nickname, pass_hash FROM users WHERE nickname = ?').get(nickname);
+  const u = auth.findByNick.get(auth.nickKey((req.body && req.body.nickname) || ''));
   const ok = u ? await auth.verifySecret(password, u.pass_hash) : await auth.verifySecret(password, 'scrypt$AAAA$AAAA').catch(() => false);
   if (!u || !ok) return res.status(401).json({ error: 'Атың немесе құпия сөзің дұрыс емес. Қайта көр.' });
   auth.startSession(req, res, u.id);
@@ -117,7 +126,7 @@ app.post('/api/auth/logout', (req, res) => {
 app.post('/api/auth/recover', auth.rateLimit('recover', 10, 3600000), wrap(async (req, res) => {
   const { nickname, code, password } = req.body || {};
   if (!auth.validPassword(password)) return res.status(400).json({ error: 'Жаңа құпия сөз кемінде 6 таңбадан тұрсын.' });
-  const u = db.prepare('SELECT id, recovery_hash FROM users WHERE nickname = ?').get(String(nickname || '').trim());
+  const u = auth.findByNick.get(auth.nickKey(nickname || ''));
   if (!u || !(await auth.verifySecret(auth.normRecovery(code), u.recovery_hash))) {
     return res.status(401).json({ error: 'Атың немесе қалпына келтіру коды дұрыс емес.' });
   }
@@ -353,6 +362,18 @@ app.post('/api/admin/cleanup', (req, res) => {
   if (b.kind === 'all' && b.phrase !== 'БАРЛЫҒЫН ӨШІРУ') return res.status(400).json({ error: 'Растау үшін «БАРЛЫҒЫН ӨШІРУ» деп жазыңыз.' });
   const r = stats.cleanup(String(b.kind || ''), b.days, b.confirm, Boolean(b.resetVillage));
   res.status(r.error ? 409 : 200).json(r);
+});
+// Орынсыз атты әкімші өзгертеді (бала келесі жолы жаңа атпен кіреді)
+app.put('/api/admin/users/:id/nickname', (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return res.status(404).json({ error: 'Табылмады' });
+  const problem = auth.nicknameProblem(req.body && req.body.nickname);
+  if (problem) return res.status(400).json({ error: problem });
+  const nickname = auth.cleanNickname(req.body.nickname);
+  const other = auth.findByNick.get(auth.nickKey(nickname));
+  if (other && other.id !== id) return res.status(409).json({ error: 'Бұл атты басқа бала алып қойды.' });
+  db.prepare('UPDATE users SET nickname = ?, nick_key = ? WHERE id = ?').run(nickname, auth.nickKey(nickname), id);
+  res.json({ ok: true, nickname });
 });
 app.delete('/api/admin/users/:id', (req, res) => {
   if (!stats.deleteUser(req.params.id)) return res.status(404).json({ error: 'Табылмады' });
