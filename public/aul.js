@@ -766,11 +766,17 @@ async function enterHome(id) {
   $('hSub').textContent = `${h.books.length} кітап · ${h.parts.length}/10 бөлік`;
   const b = $('homeBottomIn'); b.textContent = '';
   if (h.guests.length) b.append(el('p', null, `Қонақтар: ${h.guests.map(short).join(', ')}`));
+  if (!h.parts.includes('tuyrlyq')) {
+    const next = V.parts.find((p) => !h.parts.includes(p.id));
+    b.append(el('p', null, h.me
+      ? (h.parts.length ? `Үйің әлі тігіліп жатыр: туырлық жабылғанша аспан көрініп тұрады. Келесі бөлік: ${next.name} (${next.cost} ою).` : `Үйің әлі тігілмеген: әзірге далада отырсың. Алдымен кереге орнат (${next.cost} ою).`)
+      : 'Бұл үй әлі тігіліп жатыр.'));
+  }
   if (h.me) {
     b.append(el('p', null, h.reading ? `Дастарқанда бетбелгі салынған кітап бар: «${h.reading.title}».` : 'Оқылған әр ертегі сөреге кітап болып қосылады.'));
     const two = el('div', 'two');
     if (h.reading) two.append(el('button', 'btn-main', 'Оқуды жалғастыру', { on: () => { const r = h.reading; exitHome(); openStory(r.id); } }));
-    two.append(el('button', 'btn-line', 'Сандық: жетістіктер', { on: openChest }));
+    two.append(el('button', 'btn-line', h.parts.includes('sandyq') ? 'Сандық: жетістіктер' : 'Жетістіктерім', { on: openChest }));
     if (V.me.parts.includes('tuyrlyq')) two.append(el('button', 'btn-line', 'Досымды шақыру', { on: openInvite }));
     b.append(two);
   } else {

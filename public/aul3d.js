@@ -310,7 +310,7 @@ function firework() {
 
 const homeScene = new THREE.Scene();
 homeScene.background = new THREE.Color('#2A2420');
-homeScene.add(new THREE.HemisphereLight('#FFF1D6', '#5A4030', 1.5));
+const homeHemi = new THREE.HemisphereLight('#FFF1D6', '#5A4030', 1.5); homeScene.add(homeHemi);
 const homeLight = new THREE.PointLight('#FFD9A0', 12, 14); homeLight.position.set(0, 3.2, 0); homeScene.add(homeLight);
 let room = null, inside = null, guests = [], savedView = null;
 const homeClickables = [];
@@ -355,32 +355,53 @@ function newRoom() {
   if (room) { homeScene.remove(room); room.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   room = new THREE.Group(); homeScene.add(room); homeClickables.length = 0; guests = [];
 }
-function roomShell(doorColor) {
+// Үйдің іші тек тұрғызылған бөліктерден тұрады: туырлық жабылмаса, ішінен аспан мен дала көрінеді
+function roomShell(doorColor, has = () => true) {
   const R = 5, H = 1.9, TOP = 3.7;
+  const closed = has('tuyrlyq');
+  homeScene.background = new THREE.Color(closed ? '#2A2420' : '#BFDCE8');
+  homeHemi.intensity = closed ? 1.5 : 2.3; homeLight.intensity = closed ? 12 : 4;
+  if (!closed) {
+    // Ашық дала: шөп пен алыстағы таулар
+    const grass = new THREE.Mesh(new THREE.CircleGeometry(60, 48), soft('#8DBB6A')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.01; room.add(grass);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.3, d = 34 + (i % 3) * 5, hgt = 7 + (i % 4) * 2.5;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(6 + (i % 2) * 2, hgt, 6), soft(i % 2 ? '#8E9AAF' : '#A3AEC2'));
+      m.position.set(Math.cos(a) * d, hgt / 2 - 0.5, Math.sin(a) * d); room.add(m);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.4, 6), soft('#F7F7F7')); cap.position.set(m.position.x, hgt - 1.6, m.position.z); room.add(cap);
+    }
+  }
   const feltIn = soft('#E8D9BC'); feltIn.side = THREE.BackSide;
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true), feltIn); wall.position.y = H / 2; room.add(wall);
-  const lt = latticeTex.clone(); lt.needsUpdate = true; lt.repeat.set(16, 1);
-  const lat = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, H, 40, 1, true), new THREE.MeshLambertMaterial({ map: lt, transparent: true, alphaTest: 0.3, side: THREE.BackSide }));
-  lat.position.y = H / 2; room.add(lat);
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.85, R, TOP - H, 40, 1, true), feltIn); roof.position.y = H + (TOP - H) / 2; room.add(roof);
-  for (let i = 0; i < 40; i++) {
+  if (closed) { const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true), feltIn); wall.position.y = H / 2; room.add(wall); }
+  if (has('kerege')) {
+    const lt = latticeTex.clone(); lt.needsUpdate = true; lt.repeat.set(16, 1);
+    const lat = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, H, 40, 1, true), new THREE.MeshLambertMaterial({ map: lt, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+    lat.position.y = H / 2; room.add(lat);
+  }
+  if (closed && has('uyq')) { const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.85, R, TOP - H, 40, 1, true), feltIn); roof.position.y = H + (TOP - H) / 2; room.add(roof); }
+  if (has('uyq')) for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2;
     bone(room, [Math.cos(a) * (R - 0.1), H, Math.sin(a) * (R - 0.1)], [Math.cos(a) * 0.85, TOP, Math.sin(a) * 0.85], 0.035, soft('#C4473A'));
   }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.09, 8, 32), soft('#8A5A3B')); ring.rotation.x = Math.PI / 2; ring.position.y = TOP; room.add(ring);
-  for (const a of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.76, 6), soft('#8A5A3B')); bar.rotation.z = Math.PI / 2; bar.rotation.y = a; bar.position.y = TOP + 0.08; room.add(bar);
+  if (has('shanyraq')) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.09, 8, 32), soft('#8A5A3B')); ring.rotation.x = Math.PI / 2; ring.position.y = TOP; room.add(ring);
+    for (const a of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.76, 6), soft('#8A5A3B')); bar.rotation.z = Math.PI / 2; bar.rotation.y = a; bar.position.y = TOP + 0.08; room.add(bar);
+    }
   }
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(0.86, 32), new THREE.MeshBasicMaterial({ color: '#CFE8F5' })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.15; room.add(sky);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 48), soft('#A47C55')); floor.rotation.x = -Math.PI / 2; room.add(floor);
+  if (closed) { const sky = new THREE.Mesh(new THREE.CircleGeometry(0.86, 32), new THREE.MeshBasicMaterial({ color: '#CFE8F5' })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.15; room.add(sky); }
+  // Еден: кереге тұрса — ағаш еден, әйтпесе үйдің орны ғана белгіленген
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 48), soft(has('kerege') ? '#A47C55' : '#C9B48E')); floor.rotation.x = -Math.PI / 2; room.add(floor);
   // Есік (оңтүстік жақта), оған қарама-қарсы — төр
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(doorColor)); door.position.set(0, 0.8, R - 0.1); room.add(door);
-  const dOrn = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), soft('#E9A93B')); dOrn.position.set(0, 1.0, R - 0.18); room.add(dOrn);
+  if (has('esik')) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.12), soft(doorColor)); door.position.set(0, 0.8, R - 0.1); room.add(door);
+    const dOrn = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), soft('#E9A93B')); dOrn.position.set(0, 1.0, R - 0.18); room.add(dOrn);
+  }
 }
 function buildRoom(p) {
   newRoom();
   const has = (id) => hasPart(p, id), R = 5, H = 1.9;
-  roomShell(p.door);
+  roomShell(p.door, has);
   // Кітап сөресі: оқыған ертегі саны
   const shelf = new THREE.Group(); shelf.position.set(-3.3, 0, -3.5); shelf.lookAt(0, 0, 0); room.add(shelf);
   const wood = soft('#8A5A3B');
