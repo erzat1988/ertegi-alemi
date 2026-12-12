@@ -567,6 +567,7 @@ function openCard(h) {
     const two = el('div', 'two');
     two.append(el('button', 'btn-main alt', 'Үйге кіру', { on: () => enterHome(h.id) }), el('button', 'btn-line', 'Ойындарым', { on: openGames }));
     box.append(two);
+    box.append(el('button', 'btn-line', 'Бейнемді өзгерту', { id: 'lookBtn', on: openLook }));
     box.append(el('p', 'note', 'Ою = ұпай: тесттің әр дұрыс жауабы 15, ауызша жауап 40-қа дейін, ертегіні аяқтау 15. Бір ертегіден ең көбі 100 ою.'));
   } else {
     const iCan = V.me.parts.includes('tuyrlyq'), theyHave = h.parts.includes('tuyrlyq');
@@ -785,8 +786,49 @@ async function enterHome(id) {
     two.append(el('button', 'btn-line', 'Кітап сөресі', { on: () => showBooks(h) }), el('button', 'btn-main', 'Жылы сөз айту', { on: () => openPhrases(h) }));
     b.append(two);
   }
-  view.enterHome({ ...h, guests: h.me ? h.guests : ['Сен', ...h.guests.filter((g) => g !== V.me.nickname)] });
+  view.enterHome({ ...h, myLook: V.me.avatar, guests: h.me ? h.guests : ['Сен', ...h.guests.filter((g) => g !== V.me.nickname)] });
 }
+// ------------------------------------------------------------ Бейне таңдау
+async function openLook() {
+  let F;
+  try { F = await import('./figures.js'); } catch { toast('Бейнені ашу мүмкін болмады. Қайта көр.'); return; }
+  const look = V.me.avatar ? F.cleanLook(V.me.avatar) : F.lookFromName(V.me.nickname);
+  const NAMES = { type: 'Кім?', skin: 'Бет түсі', hair: 'Шаш', hat: 'Бас киім', coat: 'Шапан' };
+  openSheet('Менің бейнем', (box) => {
+    const wrap = el('div', 'look');
+    const cv = el('canvas', 'look-pv', null, { width: 160, height: 190, 'aria-label': 'Бейненің көрінісі', role: 'img' });
+    const draw = () => { if (!view) return; import('./aul3d.js').then((m) => m.previewLook(cv, look)).catch(() => {}); };
+    if (view) wrap.append(cv);
+    const opts = el('div', 'look-opts');
+    for (const k of Object.keys(F.LOOK_OPTIONS)) {
+      const row = el('div', 'look-row'); row.append(el('b', null, NAMES[k]));
+      const chips = el('div', 'look-chips', null, { role: 'radiogroup', 'aria-label': NAMES[k] });
+      for (const [v, label] of F.LOOK_OPTIONS[k]) {
+        const isColor = v.startsWith('#');
+        const b = el('button', 'look-chip' + (isColor ? ' sw' : ''), isColor ? '' : label, { role: 'radio', 'aria-label': label, title: label, 'data-k': k, 'data-v': v });
+        if (isColor) b.style.background = v;
+        b.setAttribute('aria-checked', String(look[k] === v));
+        b.onclick = () => { look[k] = v; chips.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.v === v))); draw(); };
+        chips.append(b);
+      }
+      row.append(chips); opts.append(row);
+    }
+    wrap.append(opts); box.append(wrap);
+    const msg = el('p', 'note', null, { id: 'lookMsg', role: 'status' });
+    const save = el('button', 'btn-main', 'Сақтау', { id: 'lookSave', on: async () => {
+      save.disabled = true; msg.textContent = '';
+      try {
+        const r = await api('/api/village/avatar', { method: 'PUT', json: { avatar: look } });
+        V.me.avatar = r.avatar; const mine = V.homes && V.homes.find((x) => x.me); if (mine) mine.avatar = r.avatar;
+        if (view) import('./aul3d.js').then((m) => m.setMyLook(r.avatar)).catch(() => {});
+        closeSheet(); toast('Бейнең сақталды! Үйіңнің жанында тұрсың.');
+      } catch (e) { msg.textContent = e.message; save.disabled = false; }
+    } });
+    box.append(save, msg);
+    requestAnimationFrame(draw);
+  });
+}
+
 function exitHome() { insideHome = null; $('homeTop').hidden = true; $('homeBottom').hidden = true; document.body.classList.remove('busy'); if (view) view.exitHome(); }
 $('hExit').onclick = () => { if (inLibrary) leaveLibrary(); else exitHome(); guideDefault(); };
 function showBooks(h) {

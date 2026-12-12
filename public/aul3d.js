@@ -1,6 +1,7 @@
 // Ертегі ауылы: 3D көрініс (Three.js). Деректер мен батырмалар aul.js-те.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { makeKid, makeHorse, makeSheep, makeCamel, makeEagle, makeDog, cleanLook, lookFromName } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -198,93 +199,23 @@ function leg(parent, x, z, hipY, len, r, m, hoofM) {
   return pivot;
 }
 
-function makeHorse(coat, mane, saddle) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const m = soft(coat), dm = soft(mane), hoof = soft('#3A2A22');
-  bone(body, [-0.42, 0.95, 0], [0.38, 0.98, 0], 0.3, m);                 // тұлға
-  ball(body, [0.38, 1.0, 0], 0.31, m);                                    // кеуде
-  const neck = bone(body, [0.48, 1.08, 0], [0.74, 1.55, 0], 0.15, m);     // мойын
-  const head = new THREE.Group(); head.position.set(0.8, 1.6, 0); body.add(head);
-  bone(head, [0, 0, 0], [0.32, -0.16, 0], 0.13, m);                       // бас
-  ball(head, [0.36, -0.2, 0], 0.11, soft(coat === '#F2E6CF' ? '#D9C7A6' : '#5A3A2A'));    // тұмсық
-  eyes(head, 0.13, 0.04, 0.11);
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), m); ear.position.set(-0.04, 0.15, 0.07 * s); ear.rotation.z = 0.2; head.add(ear); }
-  for (let i = 0; i < 6; i++) { const k = i / 5; ball(body, [0.46 + k * 0.3, 1.2 + k * 0.48, 0], 0.075, dm, 1.4, 1, 0.6); } // жал
-  ball(head, [-0.03, 0.1, 0], 0.07, dm, 1, 1, 0.7);                       // кекіл
-  const tail = new THREE.Group(); tail.position.set(-0.68, 1.05, 0); body.add(tail);
-  bone(tail, [0, 0, 0], [-0.18, -0.5, 0], 0.07, dm); ball(tail, [-0.2, -0.55, 0], 0.09, dm, 1, 1.4, 1);
-  if (saddle) {
-    const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.42, 16, 1, true, -Math.PI / 2 - 1.1, 2.2), soft('#C4473A'));
-    cloth.rotation.x = Math.PI / 2; cloth.rotation.z = Math.PI / 2; cloth.position.set(-0.02, 0.98, 0); cloth.material.side = THREE.DoubleSide; body.add(cloth);
-    ball(body, [-0.02, 1.3, 0], 0.13, soft('#E9A93B'), 1.4, 0.5, 1.1);
-  }
-  const legs = [[0.32, 0.13], [0.32, -0.13], [-0.36, 0.13], [-0.36, -0.13]].map(([x, z]) => leg(body, x, z, 0.82, 0.8, 0.065, m, hoof));
-  return { g, body, legs, tail, head, gait: 7, swing: 0.45 };
-}
-
-function makeSheep() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const wool = soft('#FBF7EE'), face = soft('#3B2A22');
-  for (const [x, y, z, r] of [[0, 0.55, 0, 0.3], [0.2, 0.58, 0.1, 0.22], [0.2, 0.58, -0.1, 0.22], [-0.2, 0.57, 0.1, 0.23], [-0.2, 0.57, -0.1, 0.23], [0, 0.75, 0, 0.22], [0.05, 0.5, 0.18, 0.2], [0.05, 0.5, -0.18, 0.2]]) ball(body, [x, y, z], r, wool);
-  ball(body, [-0.36, 0.5, 0], 0.17, wool, 1, 0.9, 1.3);                   // құйрық (құйрықты қой)
-  const head = new THREE.Group(); head.position.set(0.36, 0.66, 0); body.add(head);
-  bone(head, [0, 0, 0], [0.16, -0.08, 0], 0.1, face);
-  ball(head, [-0.02, 0.08, 0], 0.1, wool);                                // маңдайдағы жүн
-  for (const s of [-1, 1]) { const ear = ball(head, [0, 0.0, 0.12 * s], 0.06, face, 0.6, 0.4, 1.5); ear.rotation.x = 0.5 * s; }
-  eyes(head, 0.1, 0.03, 0.075, 0.025);
-  const legs = [[0.16, 0.1], [0.16, -0.1], [-0.16, 0.1], [-0.16, -0.1]].map(([x, z]) => leg(body, x, z, 0.38, 0.38, 0.04, face, null));
-  return { g, body, legs, head, gait: 0, swing: 0 };
-}
-
-function makeCamel() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const m = soft('#D8B27A'), dark = soft('#B88A52');
-  bone(body, [-0.45, 1.35, 0], [0.4, 1.35, 0], 0.3, m);
-  ball(body, [-0.2, 1.72, 0], 0.24, m, 1, 1.1, 0.9); ball(body, [0.2, 1.72, 0], 0.24, m, 1, 1.1, 0.9); // екі өркеш
-  ball(body, [-0.2, 1.9, 0], 0.12, dark, 1.4, 0.6, 1);
-  bone(body, [0.55, 1.35, 0], [0.85, 1.15, 0], 0.13, m);                  // мойынның төменгі бөлігі
-  bone(body, [0.85, 1.15, 0], [0.98, 1.78, 0], 0.11, m);                  // мойынның жоғарғы бөлігі
-  const head = new THREE.Group(); head.position.set(1.0, 1.85, 0); body.add(head);
-  bone(head, [0, 0, 0], [0.3, -0.05, 0], 0.11, m);
-  eyes(head, 0.1, 0.05, 0.09);
-  for (const s of [-1, 1]) ball(head, [-0.04, 0.1, 0.07 * s], 0.04, m, 0.8, 1.4, 0.8);
-  const tail = new THREE.Group(); tail.position.set(-0.75, 1.4, 0); body.add(tail); bone(tail, [0, 0, 0], [-0.08, -0.4, 0], 0.035, dark);
-  const legs = [[0.3, 0.14], [0.3, -0.14], [-0.35, 0.14], [-0.35, -0.14]].map(([x, z]) => leg(body, x, z, 1.15, 1.15, 0.07, m, soft('#8A6A44')));
-  return { g, body, legs, tail, head, gait: 4, swing: 0.35 };
-}
-
-function makeEagle() {
-  const g = new THREE.Group();
-  const brown = soft('#5B3A24'), gold = soft('#C98A3B'), beak = soft('#E9A93B');
-  bone(g, [-0.3, 0, 0], [0.22, 0, 0], 0.15, brown);
-  ball(g, [0.33, 0.05, 0], 0.13, gold);
-  const b = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6), beak); b.rotation.z = -Math.PI / 2 - 0.4; b.position.set(0.48, 0.0, 0); g.add(b);
-  eyes(g, 0.4, 0.09, 0.08, 0.022);
-  const wings = [-1, 1].map((s) => {
-    const w = new THREE.Group(); w.position.set(0, 0.04, 0.1 * s); g.add(w);
-    const shape = new THREE.Shape(); shape.moveTo(0.25, 0); shape.quadraticCurveTo(0.1, 0.7, -0.15, 1.15); shape.lineTo(-0.3, 0.9); shape.quadraticCurveTo(-0.3, 0.4, -0.25, 0); shape.closePath();
-    const wm = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), new THREE.MeshLambertMaterial({ color: '#4A2E1C', side: THREE.DoubleSide }));
-    wm.rotation.x = s * Math.PI / 2; w.add(wm); return w;
-  });
-  const tailShape = new THREE.Shape(); tailShape.moveTo(0, -0.1); tailShape.lineTo(-0.35, -0.16); tailShape.lineTo(-0.35, 0.16); tailShape.lineTo(0, 0.1); tailShape.closePath();
-  const tl = new THREE.Mesh(new THREE.ShapeGeometry(tailShape), new THREE.MeshLambertMaterial({ color: '#4A2E1C', side: THREE.DoubleSide }));
-  tl.rotation.x = Math.PI / 2; tl.position.x = -0.32; g.add(tl);
-  g.scale.setScalar(1.4);
-  return { g, wings };
-}
-
 const animals = [];
-// Жайылып жүрген жылқылар (біреуінің үстінде қызыл тоқым)
-[['#8A5A3B', '#3B2A22', true, 12, 0], ['#3B2A22', '#1E1612', false, 12, 0.3], ['#F2E6CF', '#B9A27E', false, 12, 2.6]].forEach(([c, mn, sd, r, off]) => {
-  const h = makeHorse(c, mn, sd); scene.add(h.g); animals.push({ ...h, r, off, speed: 0.05, kind: 'walk' });
+// Жайылып жүрген жылқылар: біреуі ерттелген, ақбоз биенің соңынан құлыны ереді
+[[{ coat: '#8A5A3B', mane: '#3B2A22', saddle: true, blaze: true, socks: true }, 12, 0],
+ [{ coat: '#3B2A22', mane: '#1E1612' }, 12, 0.3],
+ [{ coat: '#F2E6CF', mane: '#B9A27E' }, 12, 2.6],
+ [{ coat: '#F2E6CF', mane: '#B9A27E', foal: true }, 12.8, 2.587]].forEach(([o, r, off]) => {
+  const h = makeHorse(o); scene.add(h.g); animals.push({ ...h, r, off, speed: 0.05, kind: 'walk' });
 });
 const camel = makeCamel(); scene.add(camel.g); animals.push({ ...camel, r: 22.2, off: 4.1, speed: -0.03, kind: 'walk' });
-for (let i = 0; i < 9; i++) {
-  const sh = makeSheep();
-  const a = -2.2 + (i % 5) * 0.14, r = 5.2 + Math.floor(i / 5) * 0.9 + (i % 2) * 0.3;
-  sh.g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sh.g.rotation.y = i * 1.3; sh.g.scale.setScalar(0.95 + (i % 3) * 0.08);
+for (let i = 0; i < 11; i++) {
+  const sh = makeSheep({ lamb: i >= 9 });
+  const a = -2.2 + (i % 5) * 0.14 + (i >= 9 ? 0.07 : 0), r = 5.2 + Math.floor(i / 5) * 0.9 + (i % 2) * 0.3;
+  sh.g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sh.g.rotation.y = i * 1.3; if (i < 9) sh.g.scale.setScalar(0.95 + (i % 3) * 0.08);
   scene.add(sh.g); animals.push({ ...sh, kind: 'graze', phase: i * 0.9 });
 }
+// Төбет қой қорасының жанында отырып, құйрығын бұлғайды
+const dog = makeDog(); dog.g.position.set(Math.cos(-2.6) * 6.6, 0, Math.sin(-2.6) * 6.6); dog.g.rotation.y = 2.2; scene.add(dog.g);
 const eagle = makeEagle(); scene.add(eagle.g);
 
 // ------------------------------------------------------------ Тойдағы отшашу
@@ -340,16 +271,6 @@ function rectOrnamentTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function bookLabel(text) { return makeLabel(text, false); }
-
-function makeKid(color, hat) {
-  const g = new THREE.Group();
-  bone(g, [0, 0.25, 0], [0, 0.7, 0], 0.22, soft(color));
-  ball(g, [0, 1.08, 0], 0.24, soft('#F2C9A0'));
-  eyes(g, 0.2, 1.12, 0.08, 0.03);
-  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.14, 14), soft(hat)); h.position.y = 1.3; g.add(h);
-  ball(g, [0.21, 1.0, 0], 0.05, soft('#E59A86'), 0.5, 1, 1.6);
-  return g;
-}
 
 function newRoom() {
   if (room) { homeScene.remove(room); room.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
@@ -455,16 +376,16 @@ function buildRoom(p) {
   return room;
 }
 
-function seatGuests(hostLabel, hostIsMe, names) {
+function seatGuests(host, names) {
   const { treats } = room.userData; treats.visible = true;
-  const all = [{ name: hostLabel, color: '#C4473A', hat: '#1E2547' }, ...names.map((nm, i) => ({ name: nm, color: ['#2F6DB0', '#4F8A5B', '#E9A93B'][i % 3], hat: ['#C4473A', '#E9A93B', '#1E2547'][i % 3] }))];
+  const all = [host, ...names];
   all.forEach((gst, i) => {
     // Барлығы дастарқанның арғы жағында отырады, камераға беті көрінеді
-    const a = all.length === 1 ? Math.PI * 1.5 : Math.PI * (1.12 + 0.76 * i / (all.length - 1));
-    const k = makeKid(gst.color, gst.hat); k.position.set(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55); k.lookAt(0, 0, 0); k.rotateY(-Math.PI / 2);
+    const step = all.length === 1 ? 0 : Math.min(0.76 / (all.length - 1), 0.2), a = Math.PI * (1.5 + (i - (all.length - 1) / 2) * step);
+    const k = makeKid(gst.look, 'sit'); k.position.set(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55); k.lookAt(0, 0, 0); k.rotateY(-Math.PI / 2);
     const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16), soft('#C4473A')); cushion.position.copy(k.position); cushion.position.y = 0.05; room.add(cushion);
     k.position.y = 0.08; room.add(k);
-    const lb = makeLabel(gst.name, i === 0 && hostIsMe); lb.scale.multiplyScalar(0.38); lb.position.set(k.position.x, 1.62, k.position.z); room.add(lb);
+    const lb = makeLabel(gst.name, Boolean(gst.mine)); lb.scale.multiplyScalar(0.38); lb.position.set(k.position.x, 1.62, k.position.z); room.add(lb);
     guests.push({ k, phase: i });
   });
 }
@@ -600,7 +521,7 @@ function placeHomes(homes) {
     else { a = r3[i - n0 - n1]; r = RINGS[2]; }
     const y = makeYurt(h);
     y.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); y.lookAt(0, 0, 0);
-    y.userData.home = h;
+    y.userData.home = h; addOwner(y, h);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 1.3; y.add(hit);
     y.traverse((o) => { o.userData.yurt = y; });
@@ -612,9 +533,40 @@ function placeHomes(homes) {
   });
   return n0 + n1 + n2; // ауылға сыйған үй саны
 }
+// Баланың өзі үйінің есігінің жанында тұрады (бейнесін өзі таңдайды)
+function addOwner(y, h) {
+  if (!h.me) return;
+  const k = makeKid(h.avatar ? cleanLook(h.avatar) : lookFromName(h.nickname), 'stand');
+  k.position.set(1.15, 0, 2.05); k.rotation.y = -Math.PI / 2 + 0.35; k.scale.setScalar(0.9);
+  y.add(k); y.userData.owner = k;
+}
+export function setMyLook(look) {
+  const y = yurts.find((v) => v.userData.home.me); if (!y) return;
+  y.userData.home = { ...y.userData.home, avatar: look };
+  if (y.userData.owner) { y.remove(y.userData.owner); }
+  addOwner(y, y.userData.home); y.traverse((o) => { o.userData.yurt = y; });
+}
+// Бейне таңдайтын терезедегі кішкентай 3D көрініс
+let pv = null;
+export function previewLook(canvas, look) {
+  if (!pv || pv.canvas !== canvas) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.outputColorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight('#FFFFFF', '#8DBB6A', 1.7)); const l = new THREE.DirectionalLight('#FFF4DD', 1.5); l.position.set(3, 5, 4); sc.add(l);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 1.12, 3.9); cam.lookAt(0, 0.86, 0);
+    pv = { canvas, r, sc, cam, kid: null };
+  }
+  const w = canvas.clientWidth || 160, h = canvas.clientHeight || 180;
+  pv.r.setSize(w, h, false); pv.cam.aspect = w / h; pv.cam.updateProjectionMatrix();
+  if (pv.kid) pv.sc.remove(pv.kid);
+  pv.kid = makeKid(cleanLook(look), 'stand'); pv.kid.rotation.y = -Math.PI / 2 + 0.3; pv.sc.add(pv.kid);
+  pv.r.render(pv.sc, pv.cam);
+}
+
 function rebuildHome(h) {
   const old = yurts.find((y) => y.userData.home.id === h.id); if (!old) return;
-  const y = makeYurt(h); y.position.copy(old.position); y.rotation.copy(old.rotation); y.userData.home = h;
+  const y = makeYurt(h); y.position.copy(old.position); y.rotation.copy(old.rotation); y.userData.home = h; addOwner(y, h);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; y.add(hit);
   y.traverse((o) => { o.userData.yurt = y; }); y.userData.blob = old.userData.blob;
   scene.remove(old); scene.add(y); yurts[yurts.indexOf(old)] = y;
@@ -713,7 +665,9 @@ function enterHome(h) {
   inside = h;
   savedView = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, minP: controls.minPolarAngle, maxP: controls.maxPolarAngle };
   buildRoom(h);
-  seatGuests(h.me ? 'Сен' : short(h.nickname), h.me, h.guests.map(short).slice(0, 5));
+  const lookFor = (nick) => cleanLook((h.looks && h.looks[nick]) || lookFromName(nick));
+  seatGuests({ name: h.me ? 'Сен' : short(h.nickname), mine: h.me, look: h.avatar ? cleanLook(h.avatar) : lookFromName(h.nickname) },
+    h.guests.slice(0, 5).map((g) => (g === 'Сен' ? { name: 'Сен', mine: true, look: cleanLook(h.myLook) } : { name: short(g), look: lookFor(g) })));
   if (!h.guests.length) room.userData.treats.visible = false;
   fly = null; controls.autoRotate = false;
   controls.minDistance = 1.5; controls.maxDistance = 6; controls.minPolarAngle = 0.15; controls.maxPolarAngle = 1.45;
@@ -799,6 +753,7 @@ renderer.setAnimationLoop(() => {
         if (a.tail) a.tail.rotation.x = Math.sin(t * 2.2 + a.off) * 0.35;
         if (a.head) a.head.rotation.z = Math.sin(ph * 0.5) * 0.08;
       }
+      dog.tail.rotation.x = Math.sin(t * 9) * 0.5; dog.head.rotation.z = Math.sin(t * 0.8) * 0.12;
       const ea = t * 0.18;
       eagle.g.position.set(Math.cos(ea) * 11, 12 + Math.sin(t * 0.6) * 0.6, Math.sin(ea) * 11);
       eagle.g.rotation.set(0.25, -ea - Math.PI / 2, 0);
@@ -845,4 +800,4 @@ export const view = {
   placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
-if (location.hash === '#debug') window.__aul = { camera, controls, animals, eagle };
+if (location.hash === '#debug' || new URLSearchParams(location.search).has('debug3d')) window.__aul = { camera, controls, animals, eagle };

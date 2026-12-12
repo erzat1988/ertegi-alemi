@@ -101,6 +101,17 @@ async function readStory(call, sid) {
   assert((await A('GET', '/api/village/homes/' + idC)).status === 404, 'blocked: A cannot open C home');
   assert((await client()('GET', '/api/village')).status === 401, 'village needs login');
   ok('шақыру, жылы сөз (ертегі туралы да), бұғаттау');
+
+  // --- Бейне: тек рұқсат етілген мәндер сақталады, басқалар үйге кіргенде көреді
+  const look = { type: 'girl', skin: '#C98E63', hair: '#5A3420', hat: 'uki', coat: '#7B4BA8' };
+  assert((await A('PUT', '/api/village/avatar', { avatar: { ...look, hat: 'crown' } })).status === 400, 'unknown hat refused');
+  assert((await A('PUT', '/api/village/avatar', { avatar: '<script>' })).status === 400, 'non-object refused');
+  const sv = await A('PUT', '/api/village/avatar', { avatar: { ...look, extra: 'x' } });
+  assert(sv.status === 200 && JSON.stringify(sv.j.avatar) === JSON.stringify(look), 'avatar saved without extra keys');
+  assert(JSON.stringify((await A('GET', '/api/village')).j.me.avatar) === JSON.stringify(look), 'avatar in village');
+  const seen = (await Bk('GET', '/api/village')).j.homes.find((h) => h.id === v.me.id);
+  assert(seen && JSON.stringify(seen.avatar) === JSON.stringify(look), 'neighbour sees avatar');
+  ok('бейне: таңдау, тексеру, көршіге көрінуі');
   for (const sid of ids.slice(0, 2)) await readStory(Bk, sid); // B кереге алатындай ою жинайды
 
   // --- Бет: B шақыруды қабылдап, A үйіне барады

@@ -349,3 +349,16 @@ button.tg-pit:disabled { cursor: default; }
   .kp-me, .tn-coin.got { transition: none; }
 }
 .tg-head { color: #F7F0E3; font-weight: 800; font-size: 13px; text-align: center; }
+
+/* Бейне таңдау */
+.look { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: start; }
+.look:not(:has(canvas)) { grid-template-columns: 1fr; }
+.look-pv { width: 130px; height: 170px; border-radius: 18px; background: linear-gradient(#DDEEF4, #CFE6B9); position: sticky; top: 0; }
+.look-opts { display: grid; gap: 10px; }
+.look-row b { display: block; font-size: 15px; margin-bottom: 4px; }
+.look-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.look-chip { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink); font-weight: 900; font-size: 15px; }
+.look-chip.sw { padding: 0; border-radius: 50%; border-color: rgba(30,37,71,.25); }
+.look-chip[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold); }
+.look-chip:not(.sw)[aria-checked="true"] { background: var(--ink); color: var(--cream); }
+@media (max-width: 380px) { .look { grid-template-columns: 1fr; } .look-pv { position: static; margin: 0 auto; } }

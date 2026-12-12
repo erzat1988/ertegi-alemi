@@ -323,6 +323,7 @@ app.post('/api/village/invites/:id', (req, res) => vres(res, village.answerInvit
 app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id, req.body && req.body.to, req.body && req.body.phrase, req.body && req.body.story)));
 app.post('/api/village/play', (req, res) => vres(res, village.startPlay(req.user.id, req.body && req.body.game)));
 app.get('/api/village/baige', (req, res) => res.json(village.baige(req.user.id)));
+app.put('/api/village/avatar', (req, res) => vres(res, village.setAvatar(req.user.id, req.body && req.body.avatar)));
 app.post('/api/village/block', (req, res) => vres(res, village.block(req.user.id, req.body && req.body.id)));
 
 // ------------------------------------------------------------------ Әкімші (редактор)
