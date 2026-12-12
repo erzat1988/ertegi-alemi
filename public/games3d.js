@@ -216,68 +216,103 @@ export const GAMES3D = {
 
   // ------------------------------------------------------------ Бес тас: тасты лақтырып, жердегіні жинап, қайта ұстау
   bestas(game) {
-    const f = T.frame(game, 'Бір тасты жоғары лақтырасың. Ол ауада тұрғанда жердегі тастарды «Тас ал» батырмасымен жина, сосын түсіп келе жатқан тасты «Ұста!» батырмасымен қағып ал. 4 айналым: бірлеп, екілеп, үштеп, төртеп.');
+    // Нағыз бес тас: бір тасты (сақаны) жоғары лақтырып, ол ауада тұрғанда жердегі тастарды аласың да, құлап келе жатқан тасты қағып аласың.
+    // 1-айналым: бірлеп (4 лақтыру), 2: екілеп (2), 3: үштеп, сосын біреуін (2), 4: төртеуін бірден (1). 3 рет қателесуге болады.
+    const f = T.frame(game, 'Бір ғана батырма: 1) «Лақтыр» — тас жоғары ұшады. 2) «Тастарды ал» — жердегі тастарды жина. 3) Тас түсіп, қолыңның тұсындағы жасыл белдеуге келгенде «Ұста!». Бірлеп, екілеп, үштеп, төртеп. 3 рет қателесуге болады.');
     const st = stage(f, { aspect: 1.2, scenery: false, ground: '#C9A46A' });
     const { scene, camera } = st;
-    camera.position.set(1.7, 1.9, -1.7); camera.lookAt(0, 0.45, 0.25);
+    camera.position.set(3.1, 1.55, -1.3); camera.lookAt(0, 0.85, 0.2);   // бүйірден: тастың ұшуы мен жердегі тастар бірге көрінеді
     mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.03, 32), '#C4473A', scene, [0, 0.015, 0]);       // текемет
     mesh(new THREE.TorusGeometry(1.45, 0.03, 6, 40), '#E9A93B', scene, [0, 0.03, 0]).rotation.x = Math.PI / 2;
     const kid = makeKid(my(), 'sit'); kid.position.set(0, 0.03, 0.95); facing(kid, 0, -1); scene.add(kid);
-    const handHome = new THREE.Vector3(0.18, 0.45, 0.55);
-    const hand = mesh(new THREE.SphereGeometry(0.075, 14, 10), toon(my().skin), scene); hand.position.copy(handHome);
-    const stoneGeo = new THREE.DodecahedronGeometry(0.075, 1);
+    const handHome = new THREE.Vector3(0.22, 0.42, 0.45);
+    const hand = mesh(new THREE.SphereGeometry(0.07, 14, 10), toon(my().skin), scene); hand.position.copy(handHome);
+    // Ұстау белдеуі: тас осы биіктікке түскенде ұстау керек
+    const zoneLo = handHome.y - 0.02, zoneHi = handHome.y + 0.8;
+    const zone = mesh(new THREE.CylinderGeometry(0.16, 0.16, zoneHi - zoneLo, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#4CAF6A', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }), scene,
+      [handHome.x, (zoneLo + zoneHi) / 2, handHome.z - 0.05]);
+    zone.visible = false;
+    const stoneGeo = new THREE.DodecahedronGeometry(0.07, 1);
     const colors = ['#8E93A8', '#B88A52', '#6E7C5A', '#A9784A', '#7B6F8F'];
-    const air = mesh(stoneGeo, colors[0], scene); air.visible = false;
-    let ground = [], round = 1, wins = 0, need = 0, got = 0, phase = 'ready', fly = null, held = [];
-    const toss = btn('Тасты лақтыр'), take = btn('Тас ал', 'btn-line'), catchB = btn('Ұста!', 'btn-line');
-    const row = T.el('div', 'g-row3'); row.append(toss, take, catchB); f.acts.append(row);
+    const air = mesh(stoneGeo, colors[0], scene);
+    const PLAN = [[1, 1, 1, 1], [2, 2], [3, 1], [4]];       // әр айналымда әр лақтыруда неше тас алынады
+    let round = 0, tossI = 0, lives = 3, phase = 'ready', fly = null, ground = [], held = [], reach = null, done = 0;
+    const main = btn('Лақтыр');
+    const info = T.el('div', 'g-lane', '');
+    const row = T.el('div', 'g-row2'); row.append(info, main); f.acts.append(row);
+    const hearts = () => '❤'.repeat(lives) + '♡'.repeat(3 - lives);
+    const showInfo = () => { info.textContent = `${round + 1}-айналым\n${hearts()}`; };
     const layout = () => {
-      ground.forEach((s) => scene.remove(s)); held.forEach((s) => scene.remove(s)); held = [];
-      ground = [0, 1, 2, 3].map((i) => { const s = mesh(stoneGeo, colors[i + 1], scene, [-0.55 + i * 0.37 + (Math.random() - 0.5) * 0.1, 0.07, -0.15 + (Math.random() - 0.5) * 0.25]); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); return s; });
+      ground.forEach((g) => scene.remove(g)); held.forEach((g) => scene.remove(g)); held = [];
+      ground = [0, 1, 2, 3].map((i) => {
+        const g = mesh(stoneGeo, colors[i + 1], scene, [-0.45 + i * 0.3 + (Math.random() - 0.5) * 0.08, 0.065, -0.1 + (Math.random() - 0.5) * 0.2]);
+        g.rotation.set(Math.random() * 3, Math.random() * 3, 0); return g;
+      });
     };
-    const next = () => {
-      if (round > 4) { T.stop(); T.finish(f, game, wins === 4 ? 'Керемет! Төрт айналымның бәрін ұттың!' : `Ойын бітті: 4 айналымның ${wins}-ін ұттың.`); return; }
-      need = round; got = 0; phase = 'ready'; layout(); air.visible = true; air.position.copy(handHome).add(new THREE.Vector3(0, 0.06, 0));
-      toss.disabled = false; take.disabled = catchB.disabled = true;
-      f.status(`${round}-айналым: тас ауада тұрғанда ${need} тас жина да, тасты ұстап ал.`);
+    const need = () => PLAN[round][tossI];
+    const ready = (msg) => {
+      phase = 'ready'; fly = null; zone.visible = false; air.position.copy(handHome).add(new THREE.Vector3(0, 0.07, 0));
+      held.forEach((g) => scene.remove(g)); held = [];
+      main.textContent = 'Лақтыр'; main.disabled = false; showInfo();
+      f.status(msg || `${round + 1}-айналым: ${need() === 1 ? 'бір тас' : `${need()} тасты бірден`} ал.`);
     };
-    const end = (ok, why) => {
-      phase = 'done'; if (ok) wins++; toss.disabled = take.disabled = catchB.disabled = true;
-      f.status(ok ? `${round}-айналым: жарайсың, тасты ұстап алдың!` : `${round}-айналым: ${why} Келесіде үлгересің!`);
-      round++; T.later(next, 1500 / SP());
+    const startRound = () => {
+      if (round >= PLAN.length) { T.stop(); T.finish(f, game, lives === 3 ? 'Керемет! Бес тастың төрт айналымын бір қатесіз өттің!' : `Жарайсың! Төрт айналымды да өттің (${3 - lives} қатемен).`); return; }
+      tossI = 0; layout(); ready();
     };
-    let reach = null;
-    toss.onclick = () => {
-      if (phase !== 'ready') return;
-      const up = (T.reduce ? 3.4 : 3.9) + round * 0.12;            // бастапқы жылдамдық (м/с): тас ұзағырақ ұшады
-      fly = { y: handHome.y + 0.06, v: up, g: 4.2 }; phase = 'fly'; toss.disabled = true; take.disabled = false; catchB.disabled = false;
+    const fail = (why) => {
+      phase = 'wait'; main.disabled = true; zone.visible = false; lives--;
+      // жиналған тастар жерге қайта шашылады: осы лақтыруды қайталайсың
+      held.forEach((g, i) => { g.position.set(-0.2 + i * 0.22, 0.065, 0.05); ground.unshift(g); }); held = []; reach = null;
+      if (lives <= 0) { T.later(() => { T.stop(); T.finish(f, game, round ? `Ойын бітті: ${round} айналымды өттің, ${round + 1}-айналымда тоқтадың. Тағы көр!` : 'Ойын бітті: 1-айналымда тоқтадың. Асықпа: тас жасыл белдеуге түскенде ұста. Тағы көр!'); }, 1200 / SP()); f.status(why); return; }
+      f.status(`${why} Осы лақтыруды қайтала.`); T.later(() => ready(`${why} Қайта лақтыр.`), 1400 / SP());
     };
-    take.onclick = () => {
-      if (phase !== 'fly' || got >= need || reach) return;
-      const s = ground.shift(); if (!s) return; got++; reach = { s, t: 0 };
-      f.status(`Жинадың: ${got} / ${need}`);
+    const caught = () => {
+      phase = 'wait'; main.disabled = true; zone.visible = false; air.position.copy(handHome);
+      held.forEach((g) => scene.remove(g)); held = [];
+      tossI++; done++;
+      if (tossI >= PLAN[round].length) { f.status(`${round + 1}-айналым өтті! Жарайсың!`); round++; T.later(startRound, 1300 / SP()); }
+      else { f.status('Ұстап алдың! Тағы лақтыр.'); T.later(() => ready(), 700 / SP()); }
     };
-    catchB.onclick = () => {
-      if (phase !== 'fly') return;
-      if (got < need) { end(false, `алдымен ${need} тас жинау керек еді.`); return; }
-      if (fly.v > 0 || fly.y > handHome.y + 0.55) { end(false, 'тас әлі жоғарыда еді: сәл күтіп барып ұста.'); return; }
-      air.position.copy(handHome); end(true);
+    main.onclick = () => {
+      if (phase === 'ready') {
+        fly = { y: handHome.y + 0.07, v: 3.3, g: 3.1 }; phase = 'up'; zone.visible = true;
+        main.textContent = need() === 1 ? 'Тасты ал' : `${need()} тасты ал`;
+        f.status('Тас ұшып барады! Енді жердегі тасты ал.');
+      } else if (phase === 'up') {
+        // керек тастарды бір қимылмен аламыз (саны дәл болуы керек)
+        const n = need(); const pick = ground.splice(0, n); reach = { list: pick, t: 0 }; phase = 'pick';
+        main.textContent = 'Ұста!'; f.status('Енді тас жасыл белдеуге түскенде «Ұста!»');
+      } else if (phase === 'pick' || phase === 'catch') {
+        if (reach) { fail('Тастарды әлі алып үлгермедің, асықпа.'); return; }
+        if (fly.v > 0 || fly.y > zoneHi) { fail('Ерте бастың: тас әлі жоғарыда еді.'); return; }
+        if (fly.y < zoneLo - 0.05) { fail('Кеш қалдың.'); return; }
+        caught();
+      }
     };
-    next();
+    startRound();
+    if (window.__g3d) window.__g3d.bestas = () => ({ phase, y: fly ? fly.y - handHome.y : null, v: fly ? fly.v : null, round, lives });
     T.loop((dt) => {
       const s = dt / 1000 * SP();
-      if (phase === 'fly') {
+      if (fly && (phase === 'up' || phase === 'pick' || phase === 'catch')) {
+        // тас ұстау белдеуіне жақындағанда баяулайды: балаға ұстап алуға уақыт жетеді
+        const slow = fly.v < 0 && fly.y < zoneHi + 0.15 ? 0.45 : 1;
+        const s = dt / 1000 * SP() * slow;
         fly.v -= fly.g * s; fly.y += fly.v * s; air.position.set(handHome.x, fly.y, handHome.z - 0.05); air.rotation.x += s * 6;
-        if (fly.y <= 0.08) { air.position.y = 0.08; end(false, 'тас жерге түсіп кетті.'); }
+        const inZone = fly.v < 0 && fly.y <= zoneHi && fly.y >= zoneLo;
+        zone.material.opacity = inZone ? 0.45 : 0.16;
+        if (fly.y <= 0.07) { air.position.y = 0.07; fly = null; fail(phase === 'up' ? 'Тас жерге түсті: жердегі тасты алып үлгермедің.' : 'Тас жерге түсіп кетті: ерте немесе кеш бастың.'); }
       }
       if (reach) {
-        reach.t += s * 3.2; const k = Math.min(1, reach.t), go = k < 0.5 ? ease(k * 2) : ease((1 - k) * 2);
-        hand.position.lerpVectors(handHome, reach.s.position, go);
-        if (k >= 0.5 && !held.includes(reach.s)) held.push(reach.s);
-        if (held.includes(reach.s)) reach.s.position.copy(hand.position).add(new THREE.Vector3(0.03 * held.indexOf(reach.s), 0.02, 0));
-        if (k >= 1) reach = null;
+        reach.t += s * 2.6; const k = Math.min(1, reach.t);
+        const target = reach.list[0] ? reach.list[0].position : handHome;
+        const go = k < 0.5 ? ease(k * 2) : ease((1 - k) * 2);
+        hand.position.lerpVectors(handHome, target, go);
+        if (k >= 0.5 && !held.length) held = reach.list;
+        if (k >= 1) { reach = null; if (phase === 'pick') phase = 'catch'; }
       } else hand.position.lerp(handHome, Math.min(1, s * 8));
-      held.forEach((h, i) => h.position.copy(hand.position).add(new THREE.Vector3(-0.04 + 0.04 * i, 0.03, 0.02)));
+      held.forEach((h, i) => h.position.copy(hand.position).add(new THREE.Vector3(-0.05 + 0.035 * i, -0.02, 0.03)));
       st.render();
     });
   },
@@ -759,49 +794,84 @@ export const GAMES3D = {
 
   // ------------------------------------------------------------ Көкпар: серкені қазанға жеткізу, қарсыластардан жалтару
   kokpar(game) {
-    const f = T.frame(game, 'Серке сенің қолыңда! Оны қазанға жеткіз. Алдыңнан шыққан шабандоздардан ◀ ▶ батырмасымен жалтар: олар серкені тартып алуы мүмкін. 3 рет шабасың.');
+    // Көкпар: серке сенің қолыңда, оны қазанға жеткіз. Алдыңнан қарсыластар шығады: олар жолын ауыстырардан бұрын «!» белгісі шығады.
+    // Біреуі жетіп келсе, серкені тартып алмақ болады: «Тарт!» батырмасын жиі басып, серкені өзіңде қалдыр.
+    const f = T.frame(game, 'Серкені қазанға жеткіз! ◀ ▶ батырмаларын басып тұрып жалтар. Қарсылас бұрыларда басында «!» шығады. Біреуі жетіп келсе, «Тарт!» батырмасын жиі бас: шкала толса, серке сенде қалады. 3 шабыс.');
     const st = stage(f, { aspect: 1.25 });
     const { scene, camera } = st;
-    const LEN = 90;
-    // Қазан: биік дөңгелек төбе
-    mesh(new THREE.CylinderGeometry(2.2, 2.6, 0.8, 20), '#B88A52', scene, [LEN + 3, 0.4, 0]);
+    const LEN = 80, W = 2.4;
+    mesh(new THREE.CylinderGeometry(2.2, 2.6, 0.8, 20), '#B88A52', scene, [LEN + 3, 0.4, 0]);                  // қазан
     mesh(new THREE.TorusGeometry(2.25, 0.08, 6, 30), '#C4473A', scene, [LEN + 3, 0.82, 0]).rotation.x = Math.PI / 2;
+    for (const zz of [-W - 0.8, W + 0.8]) for (let xx = 0; xx <= LEN; xx += 6) mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 6), '#8A5A3B', scene, [xx, 0.35, zz]);   // алаң шегі
     const R = rider(my(), { coat: '#8A5A3B', blaze: true }); scene.add(R.g);
     const serke = mesh(new THREE.CapsuleGeometry(0.16, 0.45, 4, 8), '#8E7F6A', R.body, [0.05, 1.12, 0.32]); serke.rotation.z = Math.PI / 2;
-    const foes = [0, 1, 2].map((i) => { const r = rider(FRIENDS[i + 1][1], { coat: ['#3B2A22', '#F2E6CF', '#6E6E6E'][i] }); scene.add(r.g); return r; });
-    const row = T.el('div', 'g-row3'); const L = btn('◀', 'btn-line', 'Солға'), mid = T.el('span', 'g-lane', 'Ортада'), Rb = btn('▶', 'btn-line', 'Оңға'); row.append(L, mid, Rb); f.acts.append(row);
-    let run = 0, scored = 0, lane = 0, z = 0, x = 0, t = 0, phase = 'run', foeState = [];
-    const LZ = [-1.6, 0, 1.6];
-    const setLane = (d) => { if (phase !== 'run') return; lane = clamp(lane + d, -1, 1); mid.textContent = ['Сол жақта', 'Ортада', 'Оң жақта'][lane + 1]; };
-    L.onclick = () => setLane(-1); Rb.onclick = () => setLane(1);
-    const start = () => {
-      x = 0; z = 0; lane = 0; mid.textContent = 'Ортада'; phase = 'run'; serke.visible = true;
-      foeState = foes.map((fo, i) => ({ fo, x: 25 + i * 22 + Math.random() * 6, lane: T.rnd(3) - 1, z: 0, v: -3.5 - Math.random() * 1.5, sw: 0 }));
-      f.status(`${run + 1}-шабыс: қазанға қарай шап!`);
+    const COATS = ['#3B2A22', '#F2E6CF', '#6E6E6E', '#A0522D'];
+    const foes = [0, 1, 2, 3].map((i) => { const r = rider(FRIENDS[i % FRIENDS.length][1], { coat: COATS[i] }); const w = label('!', '#C4473A'); w.scale.set(0.9, 0.45, 1); w.visible = false; scene.add(r.g, w); return { r, w }; });
+    // Басқару: ◀ [Тарт!] ▶ — бағыт батырмаларын басып тұру керек
+    const row = T.el('div', 'g-row3'); const L = btn('◀', 'btn-line', 'Солға'), tug = btn('Тарт!'), Rb = btn('▶', 'btn-line', 'Оңға'); row.append(L, tug, Rb); f.acts.append(row);
+    const meter = T.el('div', 'power free'); const bar = T.el('span'); meter.append(bar); meter.hidden = true; f.acts.append(meter);
+    let steer = 0;
+    const hold = (b, d) => {
+      const on = (e) => { e.preventDefault(); steer = d; }, off = () => { if (steer === d) steer = 0; };
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+      b.onclick = () => { if (phase === 'run') z = clamp(z + d * 0.9, -W, W); };   // бір рет басса да жылжиды (пернетақта, экран оқитын құрал)
     };
-    const endRun = (ok) => {
-      phase = 'pause'; run++; if (ok) scored++;
-      f.status(ok ? 'Серкені қазанға салдың! Жарайсың!' : 'Серкені тартып алды. Келесі жолы жалтар!');
+    hold(L, -1); hold(Rb, 1);
+    const onKey = (e) => { if (e.key === 'ArrowLeft') steer = e.type === 'keydown' ? -1 : 0; if (e.key === 'ArrowRight') steer = e.type === 'keydown' ? 1 : 0; if (e.key === ' ' && e.type === 'keydown') tug.click(); };
+    addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+    const unbind = () => { removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); };
+    let run = 0, scored = 0, x = 0, z = 0, t = 0, phase = 'run', fs = [], fight = null;
+    tug.disabled = true;
+    tug.onclick = () => { if (phase === 'tug' && fight) fight.p = Math.min(1, fight.p + 0.15); };
+    const start = () => {
+      x = 0; z = 0; phase = 'run'; serke.visible = true; tug.disabled = true; meter.hidden = true; fight = null;
+      // қарсыластар алдыңнан шабады; жылдамдығы шабыс сайын сәл артады
+      fs = foes.map((fo, i) => ({ fo, x: 22 + i * 15 + Math.random() * 5, z: (Math.random() * 2 - 1) * W, tz: 0, v: -(3 + run * 0.6 + Math.random()), warn: 0, turned: false, out: false }));
+      fs.forEach((q) => { q.tz = q.z; });
+      f.status(`${run + 1}-шабыс: серкені қазанға жеткіз!`);
+    };
+    const endRun = (ok, why) => {
+      phase = 'pause'; run++; if (ok) scored++; tug.disabled = true; meter.hidden = true; fight = null;
+      f.status(ok ? 'Серкені қазанға салдың! Жарайсың!' : why);
       if (!ok) serke.visible = false;
-      T.later(() => { if (run >= 3) { T.stop(); T.finish(f, game, `Ойын бітті: 3 шабыстың ${scored}-інде серкені қазанға салдың!`); } else start(); }, 1500 / SP());
+      T.later(() => { if (run >= 3) { unbind(); T.stop(); T.finish(f, game, scored === 3 ? 'Керемет! Үш шабыста да серкені қазанға салдың!' : `Ойын бітті: 3 шабыстың ${scored}-інде серкені қазанға салдың!`); } else start(); }, 1600 / SP());
     };
     start();
+    if (window.__g3d) window.__g3d.kokpar = () => ({ phase, x, z, run, scored, foes: fs.filter((q) => !q.out).map((q) => ({ x: q.x, z: q.z, tz: q.warn > 0 ? q.next : q.tz })) });
     T.loop((dt) => {
       const s = Math.min(0.05, dt / 1000 * SP()); t += s;
       if (phase === 'run') {
-        x += 9 * s; z += (LZ[lane + 1] - z) * Math.min(1, s * 6);
-        for (const fs of foeState) {
-          fs.x += fs.v * s; fs.sw -= s;
-          // Қарсылас кейде көршілес жолға бұрылады
-          if (fs.sw <= 0 && fs.x - x < 14 && fs.x - x > 4) { fs.sw = 1.2; if (Math.random() < 0.5) fs.lane = clamp(fs.lane + (Math.random() < 0.5 ? -1 : 1), -1, 1); }
-          fs.z += (LZ[fs.lane + 1] - fs.z) * Math.min(1, s * 3);
-          if (Math.abs(fs.x - x) < 1.1 && Math.abs(fs.z - z) < 0.9) { endRun(false); break; }
+        x += 8 * s; z = clamp(z + steer * 3.4 * s, -W, W);
+        for (const q of fs) {
+          if (q.out) continue;
+          q.x += q.v * s;
+          const ahead = q.x - x;
+          // 10–16 метр қалғанда біреуі бұрылуы мүмкін: алдымен 1 секунд «!» белгісі шығады
+          if (!q.turned && ahead < 16 && ahead > 10 && Math.random() < s * 0.8) { q.turned = true; q.warn = 1.0; q.next = clamp(z + (Math.random() - 0.5) * 1.2, -W, W); }
+          if (q.warn > 0) { q.warn -= s; if (q.warn <= 0) q.tz = q.next; }
+          q.z += (q.tz - q.z) * Math.min(1, s * 1.6);
+          if (Math.abs(ahead) < 1.2 && Math.abs(q.z - z) < 0.85) {
+            // соқтығыс → серке үшін тартыс
+            phase = 'tug'; q.out = true; fight = { q, p: 0.4, left: 4 }; tug.disabled = false; meter.hidden = false;
+            f.status('Серкені тартып жатыр! «Тарт!» батырмасын жиі бас!');
+            break;
+          }
+          if (ahead < -3) q.out = true;
         }
         if (phase === 'run' && x >= LEN) endRun(true);
+      } else if (phase === 'tug' && fight) {
+        fight.left -= s; fight.p -= s * (0.2 + run * 0.03);
+        bar.style.left = `calc(${(clamp(fight.p, 0, 1) * 100).toFixed(1)}% - 4px)`;
+        fight.q.x = x + 0.3; fight.q.z = z + (fight.q.z > z ? 0.9 : -0.9);
+        if (fight.p >= 1) { phase = 'run'; tug.disabled = true; meter.hidden = true; fight.q.v = -6; fight.q.x = x + 0.3; fight.q.z = clamp(fight.q.z * 1.6, -W - 1, W + 1); fight = null; f.status('Серке сенде қалды! Қазанға шап!'); }
+        else if (fight.p <= 0 || fight.left <= 0) endRun(false, 'Серкені тартып алды. Келесі жолы жалтар немесе күштірек тарт!');
       }
-      R.g.position.set(x, 0, z); gallop(R, t, phase === 'run' ? 1.4 : 0.3);
-      foeState.forEach((fs) => { fs.fo.g.position.set(fs.x, 0, fs.z); fs.fo.g.rotation.y = Math.PI; gallop(fs.fo, t + fs.x, 1.2); });
-      camera.position.set(x - 6, 3.8, z * 0.4 + 0.01); camera.lookAt(x + 6, 0.8, z * 0.3);
+      R.g.position.set(x, 0, z); R.g.rotation.y = -steer * 0.18; gallop(R, t, phase === 'run' ? 1.4 : 0.5);
+      for (const q of fs) {
+        q.fo.r.g.position.set(q.x, 0, q.z); q.fo.r.g.rotation.y = Math.PI; gallop(q.fo.r, t + q.x, 1.2);
+        q.fo.w.visible = q.warn > 0 && !q.out; q.fo.w.position.set(q.x, 2.3, q.z);
+      }
+      camera.position.set(x - 6.5, 4, z * 0.35 + 0.01); camera.lookAt(x + 7, 0.8, z * 0.25);
       st.render();
     });
   }

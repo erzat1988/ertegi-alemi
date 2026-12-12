@@ -145,6 +145,8 @@ async function readStory(call, sid) {
   const before = await b.page.textContent('#ornNum');
   await b.page.click('#cardIn .btn-main:has-text("Кереге орнату")');
   await b.page.waitForFunction((x) => document.getElementById('ornNum').textContent !== x, before);
+  // бөлік орнына түскенше карточка жасырылады, сосын қайта ашылады
+  await b.page.waitForSelector('#card.open #cardIn .part.on', { timeout: 15000 });
   assert((await b.page.locator('#cardIn .part.on').count()) === 1, 'B builds кереге from the card');
   assert(await b.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal scroll at 390px');
   assert(!b.errs.length, 'no console errors: ' + b.errs.join(' | '));
