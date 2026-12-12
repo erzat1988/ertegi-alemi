@@ -1,7 +1,7 @@
 // Ертегі ауылы: 3D көрініс (Three.js). Деректер мен батырмалар aul.js-те.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { makeKid, makeHorse, makeSheep, makeCamel, makeEagle, makeDog, cleanLook, lookFromName } from './figures.js';
+import { makeKid, makeHorse, makeSheep, makeCamel, makeEagle, makeDog, cleanLook, lookFromName, toon, toonMap, bake, ornamentBand, ram, outlineMat } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,7 +39,9 @@ const sun = new THREE.DirectionalLight('#FFFFFF', 1.5);
 sun.position.set(12, 20, 8);
 scene.add(hemi, sun);
 
-const mat = (c, extra = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+// Бүкіл ауыл балалар мен жануарлар сияқты мультфильм көлеңкесімен (toon) сызылады
+const mat = (c, extra = {}) => { const { flatShading, ...rest } = extra; return new THREE.MeshToonMaterial({ color: c, gradientMap: toon('#FFFFFF').gradientMap, ...rest }); };
+const ol = (m, t = 0.03) => { m.add(new THREE.Mesh(m.geometry, outlineMat(t))); return m; };
 const M = {
   grass: mat('#8DBF8F'), grassDark: mat('#4F8A5B'), river: mat('#7FB4C9'), wood: mat('#8A5A3B'), woodDark: mat('#6E4329'),
   red: mat('#C4473A'), gold: mat('#E9A93B'), rock: mat('#A9A2B8'), snow: mat('#FFFFFF'), leaf: mat('#4F8A5B'), leaf2: mat('#6FA56F'),
@@ -68,7 +70,7 @@ for (let i = 0; i < 9; i++) {
 for (let i = 0; i < 26; i++) {
   const a = i * 2.4, r = 5 + (i * 37 % 17);
   if (nearRing(r)) continue;
-  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + (i % 3) * 0.25, 0), M.grassDark);
+  const b = ol(new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + (i % 3) * 0.25, 2), M.grassDark), 0.04);
   b.position.set(Math.cos(a) * r, 0.1, Math.sin(a) * r); b.scale.y = 0.6; scene.add(b);
 }
 const tulipGeo = new THREE.ConeGeometry(0.16, 0.34, 5);
@@ -85,12 +87,12 @@ function blob(x, z, r) {
 
 // ------------------------------------------------------------ Бәйтерек
 const tree = new THREE.Group(); scene.add(tree);
-const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 5, 8), M.wood);
+const trunk = ol(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 5, 12), M.wood), 0.04);
 trunk.position.y = 2.5; tree.add(trunk);
 const crown = new THREE.Group(); crown.position.y = 5; tree.add(crown);
 const leafSpots = [[0, 0.6, 0, 1.9], [1.5, 0.1, 0.4, 1.3], [-1.4, 0.2, -0.3, 1.35], [0.3, 0.2, 1.4, 1.2], [-0.4, 0.3, -1.4, 1.2], [1.0, 1.4, -0.6, 1.0], [-1.0, 1.3, 0.7, 1.0]];
 const leaves = leafSpots.map(([x, y, z, r], i) => {
-  const l = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), i % 2 ? M.leaf : M.leaf2);
+  const l = ol(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 3), i % 2 ? M.leaf : M.leaf2), 0.05);
   l.position.set(x, y, z); crown.add(l); return l;
 });
 // Алтын жұмыртқа ұясы
@@ -127,34 +129,95 @@ const smokeGeo = new THREE.IcosahedronGeometry(0.22, 0);
 const smokeMat = new THREE.MeshLambertMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, flatShading: true });
 const smokes = [];
 
+// Киіз үйдің ою-өрнекті текстуралары (canvas, бір рет салынып, қайта қолданылады)
+const yTex = new Map();
+function ytex(key, w, h, draw) {
+  if (!yTex.has(key)) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; yTex.set(key, t);
+  }
+  return yTex.get(key);
+}
+const tint = (hex, k) => { const c = new THREE.Color(hex), o = {}; c.getHSL(o); c.setHSL(o.h, o.s, Math.max(0, Math.min(1, o.l + k))); return '#' + c.getHexString(); };
+function feltTex(felt, band) {
+  return ytex('wall' + felt + band, 1024, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, tint(felt, 0.03)); g.addColorStop(1, tint(felt, -0.05)); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = tint(felt, -0.08); x.lineWidth = 2; x.setLineDash([10, 8]);
+    for (const y of [0.42, 0.78]) { x.beginPath(); x.moveTo(0, h * y); x.lineTo(w, h * y); x.stroke(); }
+    x.setLineDash([]);
+    if (band) ornamentBand(x, 0, h * 0.26, w, 12, '#B83A32', '#F2C14E');
+  });
+}
+function roofTex(felt) {
+  return ytex('roof' + felt, 1024, 256, (x, w, h) => {
+    x.fillStyle = tint(felt, 0.02); x.fillRect(0, 0, w, h);
+    x.strokeStyle = tint(felt, -0.07); x.lineWidth = 3;
+    for (let i = 0; i < 28; i++) { const X = (i + 0.5) * w / 28; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, h); x.stroke(); }  // уықтардың ізі
+    x.fillStyle = '#B83A32'; x.fillRect(0, h * 0.9, w, h * 0.1); x.fillStyle = '#F2C14E'; x.fillRect(0, h * 0.88, w, h * 0.025);
+  });
+}
+function doorTex(color) {
+  return ytex('door' + color, 128, 192, (x, w, h) => {
+    x.fillStyle = color; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#F2C14E'; x.lineWidth = 7; x.strokeRect(8, 8, w - 16, h - 16); x.lineWidth = 3; x.strokeRect(20, 20, w - 40, h - 40);
+    ram(x, w / 2, h * 0.36, 26, '#F2C14E', 5); ram(x, w / 2, h * 0.7, 20, '#F2C14E', 4);
+  });
+}
+const rugTex = ytex('rug', 256, 256, (x, w) => {
+  x.fillStyle = '#E9A93B'; x.beginPath(); x.arc(w / 2, w / 2, w / 2, 0, 7); x.fill();
+  x.fillStyle = '#B83A32'; x.beginPath(); x.arc(w / 2, w / 2, w * 0.4, 0, 7); x.fill();
+  x.fillStyle = '#F7E3B0'; x.beginPath(); x.arc(w / 2, w / 2, w * 0.18, 0, 7); x.fill();
+  for (let i = 0; i < 4; i++) { x.save(); x.translate(w / 2, w / 2); x.rotate(i * Math.PI / 2); ram(x, 0, -w * 0.29, 22, '#F2C14E', 6); x.restore(); }
+  ram(x, w / 2, w / 2 + 4, 18, '#B83A32', 5);
+});
+const bandTex = ytex('band', 1024, 64, (x, w, h) => ornamentBand(x, 0, h, w, 14, '#B83A32', '#F2C14E'));
+const Y = { red: toon('#C4473A'), gold: toon('#E9A93B'), wood: toon('#8A5A3B'), woodDark: toon('#6E4329'), rope: toon('#5B3A28'), white: toon('#F7F0E3') };
 function makeYurt(p) {
   const g = new THREE.Group();
-  const has = (id) => hasPart(p, id), R = 1.25, H = 0.95;
+  const has = (id) => hasPart(p, id), R = 1.25, H = 0.95, felt = p.felt || '#F7F0E3';
   if (has('kerege') && !has('tuyrlyq')) { const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true), latticeMat); w.position.y = H / 2; g.add(w); }
   if (has('uyq') && !has('tuyrlyq')) {
     const up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const from = new THREE.Vector3(Math.cos(a) * R, H, Math.sin(a) * R);
-      const to = new THREE.Vector3(Math.cos(a) * 0.28, H + 0.78, Math.sin(a) * 0.28);
-      const dir = to.clone().sub(from);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, dir.length(), 4), M.red);
-      pole.position.copy(from).add(to).multiplyScalar(0.5);
-      pole.quaternion.setFromUnitVectors(up, dir.normalize());
-      g.add(pole);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const from = new THREE.Vector3(Math.cos(a) * R, H, Math.sin(a) * R), mid = new THREE.Vector3(Math.cos(a) * R * 0.7, H + 0.5, Math.sin(a) * R * 0.7);
+      const to = new THREE.Vector3(Math.cos(a) * 0.3, H + 0.78, Math.sin(a) * 0.3);
+      for (const [A, B] of [[from, mid], [mid, to]]) {
+        const dir = B.clone().sub(A);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, dir.length(), 6), Y.red);
+        pole.position.copy(A).add(B).multiplyScalar(0.5); pole.quaternion.setFromUnitVectors(up, dir.normalize()); g.add(pole);
+      }
     }
   }
-  if (has('shanyraq')) { const sh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 6, 16), M.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.78; g.add(sh); }
   if (has('tuyrlyq')) {
-    const felt = mat(p.felt);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24), felt); wall.position.y = H / 2; g.add(wall);
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.3, R + 0.08, 0.8, 24), felt); roof.position.y = H + 0.4; g.add(roof);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.01, H, 40, 1, true), toonMap(feltTex(felt, has('baskur')))); wall.position.y = H / 2; g.add(wall);
+    const prof = [[R + 0.1, H - 0.03], [R * 0.97, H + 0.16], [R * 0.74, H + 0.46], [0.48, H + 0.68], [0.33, H + 0.78]].map(([r, y]) => new THREE.Vector2(r, y));
+    const roof = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), toonMap(roofTex(felt))); g.add(roof);
+    for (const y of [H * 0.4, H * 0.72]) { const r = new THREE.Mesh(new THREE.TorusGeometry(R + 0.012, 0.014, 6, 48), Y.rope); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
   }
-  if (has('esik')) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.12), mat(p.door)); d.position.set(0, 0.36, R - 0.02); g.add(d); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M.gold); o.position.set(0, 0.42, R + 0.06); g.add(o); }
-  if (has('baskur')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 24, 1, true), M.red); band.position.y = H - 0.1; g.add(band); }
-  if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), M.gold); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.75); g.add(rug); const r2 = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.33, 20), M.red); r2.rotation.x = -Math.PI / 2; r2.position.set(0, 0.05, R + 0.75); g.add(r2); }
-  if (has('sandyq')) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.38, 0.38), M.woodDark); ch.position.set(R + 0.55, 0.19, 0.5); g.add(ch); const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), M.gold); lid.position.set(R + 0.55, 0.4, 0.5); g.add(lid); }
-  if (has('dombyra')) { const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#B5763F')); body.scale.set(0.8, 1, 0.4); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 4), M.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck); }
+  if (has('shanyraq')) {
+    const sh = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 24), Y.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.79; g.add(sh);
+    for (const r of [0, Math.PI / 2]) { const k = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.022, 6, 16, Math.PI), Y.red); k.scale.y = 0.45; k.rotation.y = r; k.position.y = H + 0.79; g.add(k); }  // күлдіреуіш
+  }
+  if (has('esik')) {
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.84, 0.1), Y.woodDark); fr.position.set(0, 0.42, R - 0.01); g.add(fr);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.74, 0.12), [Y.woodDark, Y.woodDark, Y.woodDark, Y.woodDark, toonMap(doorTex(p.door || '#C4473A')), Y.woodDark]);
+    d.position.set(0, 0.38, R + 0.01); d.userData.keep = true; g.add(d);
+  }
+  if (has('baskur') && !has('tuyrlyq')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 40, 1, true), toonMap(bandTex)); band.position.y = H - 0.1; g.add(band); }
+  if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.48, 32), toonMap(rugTex)); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.78); g.add(rug); }
+  if (has('sandyq')) {
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36, 0.38), Y.red); ch.position.set(R + 0.55, 0.2, 0.5); g.add(ch);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.08, 0.42), Y.gold); lid.position.set(R + 0.55, 0.41, 0.5); g.add(lid);
+    for (const dx of [-0.26, 0.26]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.4), Y.gold); s.position.set(R + 0.55 + dx, 0.2, 0.5); g.add(s); }
+    for (const dx of [-0.31, 0.31]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), Y.woodDark); f.position.set(R + 0.55 + dx, 0.02, 0.5); g.add(f); }
+  }
+  if (has('dombyra')) {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), toon('#C27F45')); body.scale.set(0.75, 1, 0.38); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), toon('#3A2418')); hole.position.set(-R - 0.3, 0.3, 0.7 + 0.085); g.add(hole);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.9, 8), Y.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck);
+  }
+  bake(g, { outline: 0.02 });
   if (has('tutin')) for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(smokeGeo, smokeMat); s.userData.phase = i / 3; s.userData.base = H + 0.9; g.add(s); smokes.push(s); }
   return g;
 }
@@ -385,7 +448,7 @@ function seatGuests(host, names) {
     const k = makeKid(gst.look, 'sit'); k.position.set(Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55); k.lookAt(0, 0, 0); k.rotateY(-Math.PI / 2);
     const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16), soft('#C4473A')); cushion.position.copy(k.position); cushion.position.y = 0.05; room.add(cushion);
     k.position.y = 0.08; room.add(k);
-    const lb = makeLabel(gst.name, Boolean(gst.mine)); lb.scale.multiplyScalar(0.38); lb.position.set(k.position.x, 1.62, k.position.z); room.add(lb);
+    const lb = makeLabel(gst.name, Boolean(gst.mine)); lb.scale.multiplyScalar(0.38); lb.position.set(k.position.x, 1.9, k.position.z); room.add(lb);
     guests.push({ k, phase: i });
   });
 }
@@ -398,7 +461,7 @@ function addPlace(name, g, label, focusY = 1.5, dist = 12) {
   hit.position.y = 1.4; g.add(hit);
   g.traverse((o) => { o.userData.place = name; });
   scene.add(g);
-  const lb = makeLabel(label, 'place'); lb.scale.multiplyScalar(name === 'honor' ? 1.9 : 1.3); lb.position.set(g.position.x, g.userData.labelY || 4.2, g.position.z); scene.add(lb);
+  const lb = makeLabel(label, 'place'); lb.scale.multiplyScalar(name === 'honor' ? 1.5 : 1.3); lb.position.set(g.position.x, g.userData.labelY || 4.2, g.position.z + (g.userData.labelZ || 0)); scene.add(lb);
   lb.userData.place = name;
   places[name] = { g, label: lb, focusY, dist };
 }
@@ -425,18 +488,50 @@ function addPlace(name, g, label, focusY = 1.5, dist = 12) {
   g.userData.labelY = 2.2;
   addPlace('games', g, 'Ойын алаңы', 0.8, 10);
 }
-// Құрмет төбесі: таулардың ортасындағы жасыл төбе, үш ту
+// Құрмет төбесі: таулардың ортасындағы жасыл төбе. Үздік 10 оқырманның жалауы: аты мен оюы жазылған
 const honor = new THREE.Group(); honor.position.set(0, 0, -21.2);
+// Төрт қатар: 1-орын ең биікте, 2–3, 4–7, 8–10 төмендеп, камераға жақындай береді. Ту оң жаққа желбірейді
+const HONOR_SLOTS = [[0, -1.2, 6.4], [-1.5, -0.6, 5.2], [1.5, -0.6, 5.2], [-2.7, 0.2, 4.0], [-0.9, 0.2, 4.0], [0.9, 0.2, 4.0], [2.7, 0.2, 4.0],
+  [-1.8, 1.0, 2.8], [0, 1.0, 2.8], [1.8, 1.0, 2.8]].map(([x, z, h]) => [x - 0.8, z, h]);
+const HONOR_COLORS = ['#E9A93B', '#C9CED8', '#C98A4B', '#2F6DB0', '#4F8A5B', '#7B4BA8', '#C4473A', '#2F6DB0', '#4F8A5B', '#7B4BA8'];
+function honorTex(rank, name, points, me, empty) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const x = c.getContext('2d');
+  const col = empty ? '#D9D2C2' : HONOR_COLORS[rank - 1];
+  x.fillStyle = col; x.beginPath(); x.moveTo(0, 0); x.lineTo(512, 0); x.lineTo(470, 160); x.lineTo(512, 320); x.lineTo(0, 320); x.closePath(); x.fill();
+  if (!empty) { ornamentBand(x, 0, 40, 512, 6, 'rgba(0,0,0,0.12)', '#FBF6EC'); ornamentBand(x, 280, 40, 512, 6, 'rgba(0,0,0,0.12)', '#FBF6EC'); }
+  if (me) { x.strokeStyle = '#C4473A'; x.lineWidth = 18; x.strokeRect(9, 9, 440, 302); }
+  const dark = rank <= 3 || empty ? '#1E2547' : '#FFFFFF';
+  x.fillStyle = '#FBF6EC'; x.beginPath(); x.arc(70, 160, 52, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1E2547'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 60px system-ui, sans-serif'; x.fillText(String(rank), 70, 164);
+  x.textAlign = 'left'; x.fillStyle = dark;
+  let fs = 62; const label = empty ? 'Бос орын' : me ? 'Сен' : name;
+  do { x.font = `800 ${fs}px system-ui, sans-serif`; fs -= 2; } while (x.measureText(label).width > 320 && fs > 26);
+  x.fillText(label, 140, 135);
+  x.font = '700 44px system-ui, sans-serif'; x.globalAlpha = 0.9; x.fillText(empty ? 'Сен бол!' : `${points} ою`, 140, 205);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 {
-  const hill = new THREE.Mesh(new THREE.SphereGeometry(3.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.grassDark); hill.scale.y = 0.75; honor.add(hill);
-  [['#E9A93B', 0, 4.1], ['#C9CED8', -1.3, 3.5], ['#C98A4B', 1.3, 3.2]].forEach(([c, x, h]) => {
-    const y0 = 2.3 - Math.abs(x) * 0.35;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, h, 6), M.wood); pole.position.set(x, y0 + h / 2, 0); honor.add(pole);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.62), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); flag.position.set(x + 0.52, y0 + h - 0.35, 0); honor.add(flag);
-    flag.userData.wave = Math.random() * 6; honor.userData.flags = [...(honor.userData.flags || []), flag];
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(4.8, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), M.grassDark); hill.scale.y = 0.62; honor.add(hill);
+  honor.userData.flags = [];
+  HONOR_SLOTS.forEach(([x, z, h], i) => {
+    const r = Math.hypot(x / 4.8, z / 4.8), y0 = Math.max(0, 4.8 * 0.62 * Math.sqrt(Math.max(0, 1 - r * r))) - 0.1;
+    const pole = ol(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, h, 8), M.wood), 0.025); pole.position.set(x, y0 + h / 2, z); honor.add(pole);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), M.gold); top.position.set(x, y0 + h + 0.05, z); honor.add(top);
+    const w = i === 0 ? 2.0 : 1.62;
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.625), new THREE.MeshBasicMaterial({ map: honorTex(i + 1, '', 0, false, true), side: THREE.DoubleSide, alphaTest: 0.5 }));
+    flag.geometry.translate(w / 2, 0, 0); flag.position.set(x + 0.04, y0 + h - w * 0.36, z); honor.add(flag);
+    flag.userData.wave = i * 0.7; honor.userData.flags.push(flag);
   });
-  honor.userData.labelY = 7.6;
-  addPlace('honor', honor, 'Құрмет төбесі', 3, 14);
+  honor.userData.labelY = 1.2; honor.userData.labelZ = 5.4; // жазу төбенің етегінде: жалауларды да, тақырыпты да жаппайды
+  addPlace('honor', honor, 'Құрмет төбесі', 6.9, 12.5);
+}
+// Үздік 10 оқырманды жалауларға жазады (rows: /api/leaderboard жолдары)
+function setHonor(rows) {
+  honor.userData.flags.forEach((f, i) => {
+    const r = rows[i];
+    const old = f.material.map; f.material.map = r ? honorTex(r.rank, r.nickname, r.points, r.me, false) : honorTex(i + 1, '', 0, false, true);
+    f.material.needsUpdate = true; if (old) old.dispose();
+  });
 }
 // Шамдар жолы: бәйтеректі айнала шырақтар. Аяқталған әр ертегіге бір шам жанады
 const lanterns = [];
@@ -612,7 +707,7 @@ function focusPlace(name) {
   const pos = p.g.position;
   const phone = innerWidth < innerHeight;
   const dir = pos.lengthSq() > 1 ? pos.clone().setY(0).normalize().add(new THREE.Vector3(0, 0.8, 0)).normalize() : new THREE.Vector3(0, 0.6, 1).normalize();
-  if (name === 'honor') dir.set(0, 0.45, 1).normalize();
+  if (name === 'honor') { dir.set(0, 0.12, 1).normalize(); focus(new THREE.Vector3(pos.x, p.focusY, pos.z), p.dist * (phone ? 1.12 : 1), dir); return; } // жалаулар экранның ортасында, тізім жаппайды
   focus(new THREE.Vector3(pos.x, phone ? p.focusY - 1.4 : p.focusY, pos.z), p.dist * (phone ? 1.15 : 1), dir);
 }
 
@@ -806,7 +901,7 @@ export function start(h) {
   });
 }
 export const view = {
-  setInset, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
+  setInset, setHonor, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
 if (location.hash === '#debug' || new URLSearchParams(location.search).has('debug3d')) window.__aul = { camera, controls, animals, eagle };

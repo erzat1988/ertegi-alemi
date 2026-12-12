@@ -237,7 +237,28 @@ async function openReader(id, page) {
   $('rArt').style.backgroundImage = `url("${s.cover}")`;
   document.documentElement.style.setProperty('--fs', `${L.font}px`);
   document.body.classList.add('busy'); closeCard();
+  R.fromLib = inLibrary; libScene();
   $('reader').hidden = false; drawPage(); $('rNext').focus();
+}
+// Оқу мен тест Ертегі үйінің ішінде өтеді: артында киіз үйдің іші көрініп тұрады
+function libScene() {
+  if (!view) return;
+  if (!inLibrary) {
+    if (insideHome) exitHome();
+    const vals = Object.values(P);
+    view.enterLibrary({ total: STORIES.length, done: vals.filter((p) => p.completed).length, reading: vals.filter((p) => !p.completed).length });
+    inLibrary = true;
+  }
+  document.body.classList.add('lib-reading', 'busy');
+}
+// Оқу/тест біткенде: тізімге оралу немесе ауылға шығу
+function libSceneEnd(backToList) {
+  setTimeout(() => {
+    if (!$('reader').hidden || !$('quiz').hidden) return; // қайта оқу не тест ашылды
+    document.body.classList.remove('lib-reading');
+    if (!inLibrary) return;
+    if (backToList) openLibrary(); else { leaveLibrary(); guideDefault(); }
+  }, 0);
 }
 function drawPage() {
   const { s, page } = R, last = page === s.pages.length - 1;
@@ -262,7 +283,7 @@ $('rNext').onclick = async () => {
   } catch (e) { toast(e.message); }
   btn.disabled = false;
 };
-function closeReader() { $('reader').hidden = true; document.body.classList.remove('busy'); R = null; guideDefault(); }
+function closeReader() { const back = R && R.fromLib; $('reader').hidden = true; document.body.classList.remove('busy'); R = null; guideDefault(); libSceneEnd(back); }
 $('rClose').onclick = closeReader;
 const setFont = (d) => { L.font = Math.max(17, Math.min(32, L.font + d)); saveL(); document.documentElement.style.setProperty('--fs', `${L.font}px`); };
 $('fMinus').onclick = () => setFont(-2);
@@ -288,12 +309,12 @@ function quizBox() { const b = $('quizIn'); b.textContent = ''; $('quiz').scroll
 function who(text) {
   const w = el('div', 'q-who'); w.append(el('img', null, null, { src: '/images/swallow.svg', alt: '', width: '56', height: '56' }), el('p', null, text)); return w;
 }
-function quizOpen() { document.body.classList.add('busy', 'quizing'); $('quiz').hidden = false; }
+function quizOpen() { libScene(); document.body.classList.add('busy', 'quizing'); $('quiz').hidden = false; }
 function quizClose(toHome) {
   stopRecording(); stopTracks();
   $('quiz').hidden = true; document.body.classList.remove('busy', 'quizing');
   Q = null; saveQ();
-  if (toHome) goHome(); else guideDefault();
+  if (toHome) { document.body.classList.remove('lib-reading'); if (inLibrary) leaveLibrary(); goHome(); } else { guideDefault(); libSceneEnd(false); }
 }
 async function startQuiz(id) {
   quizOpen();
@@ -731,6 +752,19 @@ function openLanterns() {
     box.append(l, doneList());
   });
 }
+// Құрмет төбесінде үздік 10 оқырман жалауда тұрады; толық тізім мен баланың өз орны — батырмамен
+function showHonorBar() {
+  let bar = document.getElementById('honorBar');
+  if (!bar) {
+    bar = el('div', 'ui honor-bar'); bar.id = 'honorBar';
+    bar.append(el('p', null, 'Үздік 10 оқырман жалауда!'), el('button', 'btn-main', 'Толық тізім', { on: () => { hideHonorBar(); openHonor(); } }), el('button', 'btn-line', '×', { on: hideHonorBar, 'aria-label': 'Жабу' }));
+    document.body.append(bar);
+    // Камераны басқа жерге апарса, жоғалады
+    ['dLib', 'dHome', 'dGames'].forEach((id) => $(id) && $(id).addEventListener('click', hideHonorBar));
+  }
+  bar.hidden = false; document.body.classList.add('honor-on');
+}
+function hideHonorBar() { const bar = document.getElementById('honorBar'); if (bar) bar.hidden = true; document.body.classList.remove('honor-on'); }
 function openHonor() {
   openSheet('Құрмет төбесі', async (box) => {
     const note = el('p', 'note', 'Жүктеліп жатыр…'); box.append(note);
@@ -910,7 +944,7 @@ function goHome() { const h = myHome(); if (view) view.focusHome(h.id); openCard
 $('dLib').onclick = goLibrary;
 $('dHome').onclick = goHome;
 $('dGames').onclick = () => { closeCard(); if (view) view.focusPlace('games'); setTimeout(openGames, view && !reduce ? 900 : 0); };
-$('dHonor').onclick = () => { closeCard(); if (view) view.focusPlace('honor'); setTimeout(openHonor, view && !reduce ? 900 : 0); };
+$('dHonor').onclick = () => { closeCard(); if (view) { view.focusPlace('honor'); setTimeout(showHonorBar, reduce ? 0 : 900); } else openHonor(); };
 $('orn').onclick = openChest;
 $('goalChip').onclick = openGoal;
 addEventListener('keydown', (e) => {
@@ -927,7 +961,7 @@ function onPlace(name) {
   const later = (f) => setTimeout(f, reduce ? 0 : 800);
   if (name === 'library') later(() => openLibrary());
   else if (name === 'games') later(openGames);
-  else if (name === 'honor') later(openHonor);
+  else if (name === 'honor') later(showHonorBar);
   else if (name === 'lanterns') later(openLanterns);
   else if (name.startsWith('neighbour')) { const i = Number(name.split(':')[1]) || 0; if (view) view.focusNeighbour(i); later(() => openNeighbour(i)); }
 }
@@ -939,6 +973,8 @@ function onShelf() {
 async function loadVillage() {
   V = await api('/api/village');
   placeVillage(); refreshVillage(); drawOrn(false);
+  // Құрмет төбесіндегі 10 жалау
+  if (view && view.setHonor) api('/api/leaderboard?size=10').then((lb) => view.setHonor(lb.rows)).catch(() => {});
   if (V.me && V.me.preview && !document.getElementById('previewBar')) {
     const bar = document.createElement('p');
     bar.id = 'previewBar'; bar.className = 'preview-bar'; bar.setAttribute('role', 'status');
@@ -947,6 +983,19 @@ async function loadVillage() {
   }
 }
 
+// Әлсіз телефон: алғашқы 4 секундта кадр жиілігі төмен болса, контур сызықтары өшеді (келесі жолы да есте қалады)
+function watchFps(fig) {
+  if (new URLSearchParams(location.search).has('hq')) return; // тексеру: әрқашан толық сапа
+  let low = false; try { low = localStorage.getItem('ertegi-lowgfx') === '1'; } catch (e) { /* жеке режим */ }
+  if (low) { fig.setOutlines(false); return; }
+  let n = 0, t0 = 0;
+  const tick = (t) => {
+    if (!t0) t0 = t; n++;
+    if (t - t0 < 4000) { requestAnimationFrame(tick); return; }
+    if (n / ((t - t0) / 1000) < 24) { fig.setOutlines(false); try { localStorage.setItem('ertegi-lowgfx', '1'); } catch (e) { /* жеке режим */ } }
+  };
+  setTimeout(() => requestAnimationFrame(tick), 1500);
+}
 function hasWebGL() {
   try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 }
@@ -961,6 +1010,10 @@ function hasWebGL() {
     if (hasWebGL()) {
       try {
         const mod = await import('./aul3d.js');
+        // Балалардың Blender моделі: 6 секундта жүктелмесе, қарапайым бейнелермен жалғасады
+        const fig = await import('./figures.js');
+        await Promise.race([fig.loadKidModel(), new Promise((r) => setTimeout(r, 6000))]);
+        watchFps(fig);
         view = mod.view;
         await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf, onPlace, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
       } catch (e) { console.warn('3D ашылмады', e); view = null; }
@@ -998,6 +1051,7 @@ function hasWebGL() {
     if (m && !Q && m[1] === 'read' && m[2]) openStory(decodeURIComponent(m[2]));
     else if (m && !Q && m[1] === 'lib') goLibrary();
   } catch (e) {
+    if (e.message !== 'auth') console.error('aul start', e);
     if (e.message !== 'auth') { $('loading').hidden = false; $('loading').querySelector('p').textContent = 'Ауыл ашылмады. Бетті қайта жүктеп көр.'; }
   }
 })();

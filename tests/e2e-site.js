@@ -224,6 +224,9 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
 
   // Құрмет төбесі (рейтинг)
   await p1.click('#dHonor');
+  // Алдымен төбедегі 10 жалау көрінеді, толық тізім батырмамен ашылады
+  await p1.waitForSelector('#honorBar:not([hidden]) .btn-main');
+  await p1.click('#honorBar .btn-main');
   await p1.waitForSelector('#sheetIn .list li');
   const rows = await p1.$$eval('#sheetIn .list li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ').trim()));
   assert(rows[0].includes(u2.nick) && rows[0].includes('120'), 'row 1 = user2: ' + rows[0]);

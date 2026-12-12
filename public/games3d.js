@@ -545,7 +545,7 @@ export const GAMES3D = {
     };
     f.status('Тербел! Алтыбақан артқа жеткенде бас.');
     T.loop((dt) => {
-      const s = Math.min(0.05, dt / 1000 * SP()); t += s;
+      const s = Math.min(0.09, dt / 1000 * SP()); t += s;   // баяу телефонда да тербеліс баяуламасын
       om += -(9.8 / 2.9) * Math.sin(th) * s; om *= (1 - 0.12 * s); th += om * s;
       th = clamp(th, -1.1, 1.1);
       swing.rotation.z = th;
