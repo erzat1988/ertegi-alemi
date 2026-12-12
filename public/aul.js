@@ -928,6 +928,12 @@ function onShelf() {
 async function loadVillage() {
   V = await api('/api/village');
   placeVillage(); refreshVillage(); drawOrn(false);
+  if (V.me && V.me.preview && !document.getElementById('previewBar')) {
+    const bar = document.createElement('p');
+    bar.id = 'previewBar'; bar.className = 'preview-bar'; bar.setAttribute('role', 'status');
+    bar.textContent = 'Тексеру режимі · бәрі ашық · балалар көрмейді';
+    document.body.appendChild(bar);
+  }
 }
 
 function hasWebGL() {

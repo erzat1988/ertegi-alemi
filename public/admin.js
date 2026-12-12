@@ -103,8 +103,40 @@
         </div>
         <small class="muted">${fmtDate(a.at)} · тест ${a.test ?? '—'}/45 · ауызша ${a.oral == null ? 'бағаланбаған' : `${a.oral}/40`} · оқу ${a.reading ?? '—'}/15</small>
         ${a.answer ? `<p class="att-ans"><span class="badge ${a.method === 'voice' ? 'published' : 'draft'}">${a.method === 'voice' ? 'дауыспен' : 'жазып'}</span> «${esc(a.answer)}»</p>` : ''}
-        ${a.feedback ? `<p class="att-fb">ЖИ пікірі: ${esc(a.feedback)}</p>` : ''}
+        ${a.feedback ? `<p class="att-fb">ЖИ пікірі: ${esc(a.feedback)}${a.oralScores ? ` <small>(сәйкестік ${a.oralScores.relevance}/20, негіздеу ${a.oralScores.evidence}/20)</small>` : ''}</p>` : ''}
+        ${a.quiz && a.quiz.length ? `<details class="att-quiz"><summary>Тест сұрақтары мен жауаптары</summary>
+          <ol>${a.quiz.map((q) => `<li><b>${esc(q.question)}</b>${q.page ? ` <small class="muted">(${q.page}-бет)</small>` : ''}
+            <ul>${(q.options || []).map((o, i) => `<li class="${i === q.correct ? 'q-right' : ''} ${i === q.chosen && i !== q.correct ? 'q-wrong' : ''}">${i === q.chosen ? '👉 ' : ''}${esc(o)}${i === q.correct ? ' ✓' : ''}</li>`).join('')}</ul></li>`).join('')}</ol>
+          ${a.openQuestion ? `<p><b>Ауызша сұрақ:</b> ${esc(a.openQuestion)}</p>` : ''}
+        </details>` : ''}
       </article>`).join('')}</div>`;
+  }
+  const INV = { pending: 'күтіп тұр', accepted: 'қабылдады', declined: 'бас тартты', replaced: 'қайта шақырылды', done: 'келді' };
+  const miniList = (title, rows, fn) => `<details class="det"><summary>${title} <span class="muted">(${rows.length})</span></summary>
+    ${rows.length ? `<ol class="mini">${rows.map(fn).join('')}</ol>` : '<p class="muted small">Әзірге жоқ.</p>'}</details>`;
+  function detailHtml(d) {
+    const LOOKN = { boy: 'ұл', girl: 'қыз' };
+    return `
+      <h2 class="section-title">Ауылдағы үйі мен ойындары</h2>
+      <div class="stats stats-4">
+        <div class="stat"><b>${d.parts.length}/${d.partsTotal}</b><span>Үй бөлігі</span></div>
+        <div class="stat"><b>${d.balance}</b><span>Қазіргі ою</span></div>
+        <div class="stat"><b>${d.pagesWeek}</b><span>Осы аптада бет</span></div>
+        <div class="stat"><b>${d.playsToday}</b><span>Бүгін ойнады</span></div>
+      </div>
+      <p class="muted small">Үйінде: ${d.parts.length ? esc(d.parts.join(', ')) : 'әлі ештеңе жоқ'}.<br>
+        Ашық ойындар (${d.games.length}): ${esc(d.games.join(', '))}.<br>
+        Барлық жинаған ою: ${d.earned} · барлық оқыған беті: ${d.pagesTotal}${d.avatar ? ` · бейнесі: ${LOOKN[d.avatar.type] || ''}` : ''}</p>
+      ${miniList('Ойындары', d.plays, (r) => `<li><b>${esc(r.name)}</b><span>${r.n} рет · соңғысы ${ago(r.last)}</span></li>`)}
+      ${miniList('Ою тарихы', d.ledger, (r) => `<li><b>${esc(r.label)}</b><span>${r.amount > 0 ? '+' : ''}${r.amount} · ${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Жіберген жылы сөздері', d.phrasesSent, (r) => `<li><b>«${esc(r.text)}» → ${esc(r.who)}</b><span>${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Алған жылы сөздері', d.phrasesGot, (r) => `<li><b>${esc(r.who)}: «${esc(r.text)}»</b><span>${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Қонаққа шақырғандары', d.invitesSent, (r) => `<li><b>${esc(r.who)}</b><span>${INV[r.status] || esc(r.status)} · ${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Оны шақырғандар', d.invitesGot, (r) => `<li><b>${esc(r.who)}</b><span>${INV[r.status] || esc(r.status)} · ${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Қонаққа барған үйлері', d.visitsMade, (r) => `<li><b>${esc(r.who)}</b><span>${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Үйіне келгендер', d.visitsGot, (r) => `<li><b>${esc(r.who)}</b><span>${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Бұғаттағандары', d.blocked, (r) => `<li><b>${esc(r.who)}</b><span>${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Оны бұғаттағандар', d.blockedBy, (r) => `<li><b>${esc(r.who)}</b><span>${fmtDate(r.at)}</span></li>`)}`;
   }
   function bindUserLinks() { root.querySelectorAll('[data-user]').forEach((b) => b.onclick = () => openUser(b.dataset.user)); }
 
@@ -114,6 +146,15 @@
     root.innerHTML = `
       <h1>Шолу</h1>
       ${o.demo ? '<p class="notice">OPENAI_API_KEY орнатылмаған: сайт демо режимде.</p>' : ''}
+      <section class="preview-card">
+        <h2 class="section-title">Сайтты бала ретінде көру</h2>
+        <p class="muted small">Тексеру тіркелгісі ашылады: оны балалар көрмейді, ол рейтингке де, статистикаға да кірмейді, балаларға хабар жібермейді. Ойын шегі жоқ.</p>
+        <div class="row">
+          <button class="btn" id="pvFull">Бәрі ашық: толық үй, 11 ойын</button>
+          <button class="btn btn-ghost" id="pvEmpty">Басынан: бос үй, 3000 ою</button>
+        </div>
+        <p class="notice error" id="pvMsg" hidden></p>
+      </section>
       <div class="stats stats-4">
         <div class="stat"><b>${o.users}</b><span>Барлық бала</span></div>
         <div class="stat"><b>${o.newWeek}</b><span>Осы аптада тіркелді</span></div>
@@ -143,6 +184,15 @@
       <h2 class="section-title">Соңғы нәтижелер</h2>
       ${attemptsTable(o.recent, true)}`;
     bindUserLinks();
+    const preview = async (mode) => {
+      const w = window.open('about:blank', '_blank');
+      try {
+        await api('/api/admin/preview', { json: { mode } });
+        if (w) w.location.href = '/'; else location.href = '/';
+      } catch (e) { if (w) w.close(); $('pvMsg').textContent = e.message; $('pvMsg').hidden = false; }
+    };
+    $('pvFull').onclick = () => preview('full');
+    $('pvEmpty').onclick = () => preview('empty');
     bindGoal();
     root.querySelectorAll('[data-story]').forEach((b) => b.onclick = () => { tab = 'stories'; openStory(b.dataset.story); });
   }
@@ -296,7 +346,8 @@
         <div class="stat"><b>${done.length}</b><span>Аяқталған ертегі</span></div>
         <div class="stat"><b>${reading.length}</b><span>Оқып жүр</span></div>
       </div>
-      ${u.village ? `<p class="muted">Ауылда: үйі ${u.village.level}/10 бөлік · ою ${u.village.balance} (барлығы ${u.village.earned}) · шақыру ${u.village.invitesSent} · бұғаттағандар ${u.village.blockedBy}</p>` : ''}
+      ${u.village && !u.detail ? `<p class="muted">Ауылда: үйі ${u.village.level}/10 бөлік · ою ${u.village.balance} (барлығы ${u.village.earned}) · шақыру ${u.village.invitesSent} · бұғаттағандар ${u.village.blockedBy}</p>` : ''}
+      ${u.detail ? detailHtml(u.detail) : ''}
       ${reading.length ? `<h2 class="section-title">Оқып жүрген ертегілері</h2><ol class="mini">${reading.map((p) => `<li><b>${esc(p.title)}</b><span>${p.page}/${p.totalPages} бет · ${ago(p.updatedAt)}</span></li>`).join('')}</ol>` : ''}
       ${done.length ? `<h2 class="section-title">Ең жақсы нәтижелері</h2><ol class="mini">${done.map((p) => `<li><b>${esc(p.title)}</b><span>${p.bestPoints} ою · ${p.attempts} рет</span></li>`).join('')}</ol>` : ''}
       <h2 class="section-title">Барлық әрекеттері мен ауызша жауаптары</h2>

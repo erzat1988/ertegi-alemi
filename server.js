@@ -346,7 +346,15 @@ app.get('/api/admin/users', (req, res) => res.json(stats.users({ q: req.query.q,
 app.get('/api/admin/users/:id', (req, res) => {
   const u = stats.user(req.params.id);
   if (!u) return res.status(404).json({ error: 'Табылмады' });
-  res.json({ ...u, village: village.userVillage(u.id) });
+  res.json({ ...u, village: village.userVillage(u.id), detail: village.adminUserDetail(u.id) });
+});
+// Әкімші сайтты бала ретінде көреді: бәрі ашық тексеру тіркелгісі (балаларға көрінбейді, рейтингке кірмейді)
+app.post('/api/admin/preview', async (req, res) => {
+  const mode = req.body && req.body.mode === 'empty' ? 'empty' : 'full';
+  const h = await auth.hashSecret(crypto.randomBytes(24).toString('hex'));
+  const id = village.ensurePreview(mode, () => h);
+  auth.startSession(req, res, id);
+  res.json({ ok: true, mode });
 });
 app.post('/api/admin/users/delete', (req, res) => {
   const ids = req.body && req.body.ids;
