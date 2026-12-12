@@ -160,6 +160,7 @@
             <a class="btn btn-ghost btn-block" href="#/rating">Рейтингті көру</a>
           </div>
           <p class="muted small">Тіркелу үшін аты-жөн де, электрондық пошта да керек емес.</p>
+          <p class="admin-link"><a href="/admin.html">Әкімші</a></p>
         </div>
       </section>`, { tabs: false });
   }

@@ -538,7 +538,8 @@ const _v = new THREE.Vector3();
 function addOwner(y, h) {
   if (!h.me) return;
   const k = makeKid(h.avatar ? cleanLook(h.avatar) : lookFromName(h.nickname), 'stand');
-  k.position.set(1.15, 0, 2.05); k.rotation.y = -Math.PI / 2 + 0.35; k.scale.setScalar(0.9);
+  // бала үйдің бүйірінде тұрады: тұрғызылып жатқан үйді жаппайды
+  k.position.set(2.35, 0, 0.9); k.rotation.y = -Math.PI / 2 + 0.35; k.scale.setScalar(0.85);
   y.add(k); y.userData.owner = k;
 }
 export function setMyLook(look) {
@@ -602,7 +603,7 @@ function focus(target, dist, dir) {
 function focusYurt(y) {
   const out = y.position.clone().setY(0).normalize();
   const phone = innerWidth < innerHeight;
-  focus(new THREE.Vector3(y.position.x, phone ? -1.6 : 0.2, y.position.z), phone ? 13 : 11, out.add(new THREE.Vector3(0, 0.75, 0)).normalize());
+  focus(new THREE.Vector3(y.position.x, 1.1, y.position.z), phone ? 12 : 10, out.add(new THREE.Vector3(0, 0.6, 0)).normalize());
 }
 const focusHome = (id) => { const y = yurts.find((v) => v.userData.home.id === id); if (y) focusYurt(y); };
 const focusTree = () => focus(new THREE.Vector3(0, 4, 0), 18);
@@ -705,9 +706,13 @@ function floatText(homeId, text) {
 }
 
 // ------------------------------------------------------------ Өлшем және цикл
+// Төменгі карточка ашық тұрғанда көріністің ортасын карточканың үстіндегі бос жерге жылжытамыз
+let inset = 0;
+function setInset(px) { inset = Math.max(0, Math.min(px || 0, innerHeight * 0.7)); resize(); }
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
+  if (inset > 0 && !inside) camera.setViewOffset(w, h, 0, inset / 2, w, h); else camera.clearViewOffset();
   // Үйдің ішінде тар телефон экранына дастарқан мен балалар сыйсын
   camera.fov = inside ? (w < h ? 72 : 55) : (w < h ? 55 : 45); camera.updateProjectionMatrix();
 }
@@ -801,7 +806,7 @@ export function start(h) {
   });
 }
 export const view = {
-  placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
+  setInset, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
 if (location.hash === '#debug' || new URLSearchParams(location.search).has('debug3d')) window.__aul = { camera, controls, animals, eagle };

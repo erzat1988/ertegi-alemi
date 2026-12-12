@@ -460,3 +460,7 @@ details.danger .input { margin: 6px 0 10px; }
   body.authed .brand span { display: none; }
   body.authed .whoami { max-width: calc(100vw - 160px); }
 }
+
+/* Басты беттегі әкімші сілтемесі */
+.admin-link { margin: 14px 0 0; text-align: center; font-size: 13px; }
+.admin-link a { color: var(--ink-soft, #5b6478); text-decoration: underline; padding: 8px 12px; display: inline-block; }

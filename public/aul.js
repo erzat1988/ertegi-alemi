@@ -582,8 +582,12 @@ function openCard(h) {
     box.append(bl);
   }
   $('card').classList.add('open'); $('card').setAttribute('aria-hidden', 'false');
+  fitCard();
 }
-function closeCard() { current = null; $('card').classList.remove('open'); $('card').setAttribute('aria-hidden', 'true'); }
+// Карточка ашық тұрғанда 3D көрініс карточканың үстіндегі бос жерге ығысады: үй карточканың артында қалмайды
+function fitCard() { if (view && view.setInset) view.setInset($('card').classList.contains('open') ? $('cardIn').offsetHeight + 16 : 0); }
+addEventListener('resize', () => { if (current) fitCard(); });
+function closeCard() { current = null; $('card').classList.remove('open'); $('card').setAttribute('aria-hidden', 'true'); fitCard(); }
 async function build(p, btn) {
   if (p.cost > V.me.balance) return;
   btn.disabled = true;
@@ -593,10 +597,17 @@ async function build(p, btn) {
     const v = await api('/api/village'); V.me.buildable = v.me.buildable; V.me.games = v.me.games;
     const mine = myHome(); mine.parts = r.parts; mine.level = r.level;
     drawOrn(true);
-    if (view) view.rebuildHome(mine);
+    // Карточканы жасырып, жаңа бөліктің орнына түскенін толық көрсетеміз, сосын карточка қайта ашылады
+    const keep = $('cardIn').offsetHeight + 16;
+    closeCard();
+    if (view) { view.setInset(keep); view.focusHome(mine.id); view.rebuildHome(mine); }
     toast(`${p.name} орнатылды! Жаңа ойын ашылды: «${r.game}»`);
-    refreshVillage(); openCard(mine);
-    guide(`${p.name} орнына түсті! «${r.game}» ойыны ашылды. Ойын алаңына барып көр.`, true);
+    refreshVillage();
+    setTimeout(() => {
+      if (current || !$('sheet').hidden) return;
+      openCard(mine);
+      guide(`${p.name} орнына түсті! «${r.game}» ойыны ашылды. Ойын алаңына барып көр.`, true);
+    }, reduce ? 600 : 2600);
   } catch (e) { toast(e.message); btn.disabled = false; }
 }
 
