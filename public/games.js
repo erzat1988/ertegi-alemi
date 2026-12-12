@@ -1,7 +1,7 @@
 // Ертегі ауылының ұлттық ойындары. Әр ойын ауылдың үстіндегі терезеде ашылады.
 // Ойын бастарда сервер күнделікті шекті тексереді (/api/village/play). Ойыннан ою берілмейді: ою тек оқудан жиналады.
 
-let api, el, reduce, onLeft, raf = 0, timers = [], gen = 0;
+let api, el, reduce, onLeft, look, nick, use3d, g3d = null, raf = 0, timers = [], gen = 0;
 const $ = (id) => document.getElementById(id);
 const rnd = (n) => Math.floor(Math.random() * n);
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -58,7 +58,7 @@ function frame(game, rules) {
   foot.append(el('button', 'btn-line', 'Ауылға қайту', { on: close }));
   return { stage, status: (t) => { status.textContent = t; }, acts, foot };
 }
-function close() { stop(); $('game').hidden = true; document.body.classList.remove('busy'); }
+function close() { stop(); if (g3d) g3d.disposeAll(); $('game').hidden = true; document.body.classList.remove('busy'); }
 function finish(f, game, text) {
   f.status(text);
   f.acts.textContent = '';
@@ -67,8 +67,19 @@ function finish(f, game, text) {
   again.focus();
 }
 
+// 3D нұсқа (WebGL бар құрылғыда): нағыз ереже мен қозғалыс. Болмаса, жеңіл 2D нұсқа.
+async function load3d() {
+  if (!use3d) return null;
+  if (g3d) return g3d;
+  try {
+    g3d = await import('./games3d.js');
+    g3d.init({ el, reduce, frame, finish, loop, later, stop, riddleDeck, shuffle, rnd, api, get look() { return look; }, get nick() { return nick; } });
+  } catch (e) { console.warn('3D ойындар ашылмады', e); g3d = null; use3d = false; }
+  return g3d;
+}
+
 async function start(game) {
-  stop();
+  stop(); if (g3d) g3d.disposeAll();
   $('game').hidden = false; document.body.classList.add('busy');
   const box = $('gameIn'); box.textContent = '';
   box.append(el('h2', null, game.name, { id: 'gTitle' }), el('p', 'note', 'Ойын ашылып жатыр…'));
@@ -82,11 +93,13 @@ async function start(game) {
     return;
   }
   if (onLeft) onLeft(r.left);
+  const m = await load3d();
+  if (m && m.GAMES3D[game.id]) { try { await m.GAMES3D[game.id](game, r.left); return; } catch (e) { console.warn('3D ойын қатесі, 2D нұсқа ашылады', e); stop(); m.disposeAll(); } }
   (GAMES[game.id] || GAMES.asyq)(game, r.left);
 }
 
 export function playGame(game, ctx) {
-  ({ api, el, reduce, onLeft } = ctx);
+  ({ api, el, reduce, onLeft, look, nick } = ctx); use3d = ctx.use3d !== false && use3d !== false;
   return start(game);
 }
 

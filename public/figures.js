@@ -56,35 +56,43 @@ export function lookFromName(name) {
   return { type: pick('type', 1), skin: pick('skin', 3), hair: pick('hair', 6), hat: pick('hat', 9), coat: pick('coat', 12) };
 }
 
-// pose: 'sit' (дастарқан басында малдас құрып отырады) немесе 'stand'. Бет +X жаққа қарайды.
+// pose: 'sit' (дастарқан басында малдас құрып отырады), 'stand', 'ride' (атта отырады, қолы тізгінде) немесе 'pull' (қолы алға созылған).
+// Бет +X жаққа қарайды. g.userData.arms: иықтан айналатын екі қол (ойындарда сермейді).
 export function makeKid(look, pose = 'sit') {
   const L = cleanLook(look);
   const g = new THREE.Group(), k = new THREE.Group(); g.add(k);
   k.rotation.y = Math.PI / 2; // ішкі топ +Z жаққа салынады, сыртқы топта бет +X жаққа қарайды
   const skin = toon(L.skin), hair = toon(L.hair), coat = toon(L.coat), trim = toon('#E9A93B'), boot = toon('#3A2A22'), pants = toon('#2E3558');
-  const sit = pose === 'sit';
-  const hip = sit ? 0.18 : 0.62;
+  const sit = pose === 'sit', ride = pose === 'ride';
+  const hip = sit ? 0.18 : ride ? 0.4 : 0.62;
   // Аяқ
   if (sit) {
     for (const s of [-1, 1]) { limb(k, [0.13 * s, 0.12, 0.05], [-0.1 * s, 0.1, 0.32], 0.09, 0.08, pants); ball(k, [-0.14 * s, 0.1, 0.36], 0.085, boot, 1.3, 0.8, 1); }
+  } else if (ride) {
+    // Аттың екі жағына салбырап тұрған аяқ, етік үзеңгіде
+    for (const s of [-1, 1]) { limb(k, [0.12 * s, hip, 0.02], [0.3 * s, hip - 0.12, 0.16], 0.085, 0.08, pants); limb(k, [0.3 * s, hip - 0.12, 0.16], [0.3 * s, hip - 0.42, 0.08], 0.08, 0.07, pants); ball(k, [0.3 * s, hip - 0.46, 0.13], 0.085, boot, 1, 0.75, 1.4); }
   } else {
     for (const s of [-1, 1]) { limb(k, [0.1 * s, hip, 0], [0.1 * s, 0.12, 0], 0.085, 0.075, pants); ball(k, [0.1 * s, 0.07, 0.04], 0.09, boot, 1, 0.75, 1.4); }
   }
   // Шапан: етегі кең, иығы тар; алдында алтын жиек, белбеу
   const coatH = 0.5;
-  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.17, sit ? 0.33 : 0.27, coatH, 18), coat); robe.position.y = hip + coatH / 2 - 0.02; k.add(robe);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(sit ? 0.325 : 0.265, 0.025, 6, 22), trim); hem.rotation.x = Math.PI / 2; hem.position.y = hip - 0.01; k.add(hem);
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.17, sit ? 0.33 : ride ? 0.3 : 0.27, coatH, 18), coat); robe.position.y = hip + coatH / 2 - 0.02; k.add(robe);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(sit ? 0.325 : ride ? 0.295 : 0.265, 0.025, 6, 22), trim); hem.rotation.x = Math.PI / 2; hem.position.y = hip - 0.01; k.add(hem);
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.03, 6, 22), toon('#8E2E25')); belt.rotation.x = Math.PI / 2; belt.position.y = hip + 0.2; k.add(belt);
   const front = new THREE.Mesh(new THREE.BoxGeometry(0.035, coatH * 0.92, 0.02), trim); front.position.set(0, hip + coatH / 2, sit ? 0.255 : 0.215); front.rotation.x = -0.27; k.add(front);
   const shoulderY = hip + coatH - 0.04;
   ball(k, [0, shoulderY, 0], 0.18, coat, 1.25, 0.6, 1);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 18), trim); collar.rotation.x = Math.PI / 2; collar.position.y = shoulderY + 0.07; k.add(collar);
-  // Қол: отырғанда тізеде, тұрғанда төмен
+  // Қол: иықтан айналатын топ. Отырғанда тізеде, тұрғанда төмен, атта тізгінде, тартқанда алға созылған
+  const arms = [];
   for (const s of [-1, 1]) {
-    const sh = [0.2 * s, shoulderY, 0], el = sit ? [0.27 * s, shoulderY - 0.24, 0.1] : [0.26 * s, shoulderY - 0.24, 0.02], hand = sit ? [0.22 * s, hip + 0.06, 0.25] : [0.27 * s, shoulderY - 0.45, 0.05];
-    limb(k, sh, el, 0.07, 0.065, coat); limb(k, el, hand, 0.065, 0.055, coat);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.018, 6, 14), trim); cuff.position.set(...hand); cuff.lookAt(el[0], el[1], el[2]); k.add(cuff);
-    ball(k, [hand[0] + 0.01 * s, hand[1] - 0.03, hand[2] + 0.02], 0.055, skin);
+    const pv = new THREE.Group(); pv.position.set(0.2 * s, shoulderY, 0); k.add(pv);
+    const el = sit ? [0.07 * s, -0.24, 0.1] : ride ? [0.05 * s, -0.22, 0.16] : pose === 'pull' ? [0.02 * s, -0.12, 0.22] : [0.06 * s, -0.24, 0.02];
+    const hand = sit ? [0.02 * s, hip + 0.06 - shoulderY, 0.25] : ride ? [-0.1 * s, -0.3, 0.34] : pose === 'pull' ? [-0.1 * s, -0.16, 0.44] : [0.07 * s, -0.45, 0.05];
+    limb(pv, [0, 0, 0], el, 0.07, 0.065, coat); limb(pv, el, hand, 0.065, 0.055, coat);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.018, 6, 14), trim); cuff.position.set(...hand); cuff.lookAt(el[0], el[1], el[2]); pv.add(cuff);
+    ball(pv, [hand[0] + 0.01 * s, hand[1] - 0.03, hand[2] + 0.02], 0.055, skin);
+    arms.push(pv);
   }
   // Бас
   const headY = shoulderY + 0.33, R = 0.29;
@@ -134,7 +142,7 @@ export function makeKid(look, pose = 'sit') {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 4, 1, true), toon('#1E2547')); brim.material.side = THREE.DoubleSide; brim.position.y = hatTop - 0.01; brim.rotation.y = Math.PI / 4; head.add(brim);
     ball(head, [0, hatTop + 0.39, 0], 0.03, toon('#1E2547'));
   }
-  g.userData.head = head;
+  g.userData.head = head; g.userData.arms = arms; g.userData.body = k;
   return g;
 }
 function shade(hex, k) {

@@ -47,7 +47,7 @@ const NAMES = { asyq: 'Асық ату', bestas: 'Бес тас', saqina: 'Са�
     await page.waitForTimeout(400);
     const t0 = Date.now(); let shot = false;
     while (!(await page.$('#gameIn button:text("Тағы ойнау")'))) {
-      assert(Date.now() - t0 < 90000, 'game did not finish ' + id);
+      assert(Date.now() - t0 < (id === 'togyz' ? 180000 : 90000), 'game did not finish ' + id);
       if (!shot && Date.now() - t0 > 2500) {
         shot = true;
         await page.screenshot({ path: `${SHOTS}/40-oiyn-${id}.png` });

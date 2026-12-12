@@ -694,7 +694,7 @@ function openGames() {
           if (!ok) { toast(`${p.name} орнатсаң, «${g.name}» ашылады.`); return; }
           if (!(V.me.playsLeft > 0)) { toast('Бүгінгі ойын уақыты бітті. Ертегі оқы, ертең тағы ойнайсың!'); return; }
           closeSheet();
-          playGame(g, { api, el, reduce, onLeft: (n) => { V.me.playsLeft = n; } });
+          playGame(g, { api, el, reduce, look: V.me.avatar, nick: V.me.nickname, use3d: Boolean(view), onLeft: (n) => { V.me.playsLeft = n; } });
         }
       });
       t.append(el('b', null, g.name), el('small', null, ok ? g.about : `${p.name} орнатсаң ашылады`));
