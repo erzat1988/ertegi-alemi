@@ -31,9 +31,15 @@ function ball(parent, [x, y, z], r, m, sx = 1, sy = 1, sz = 1, seg = 16) {
 const DARK = toon('#1E2547'), WHITE = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
 // Көз: қара алма + жылтыр нүкте; side = ±1, бет +X жаққа қарайды
 function eye(parent, x, y, z, r) {
-  ball(parent, [x, y, z], r, DARK, 0.6, 1.15, 1);
-  ball(parent, [x + r * 0.45, y + r * 0.45, z + r * 0.25], r * 0.38, WHITE);
+  const d = new THREE.Vector3(x * 0.6, y * 0.2, z).normalize();
+  const W = EYE_WHITE(), P = EYE_DARK();
+  ball(parent, [x, y, z], r * 1.05, W, 1, 1.15, 1);
+  ball(parent, [x + d.x * r * 0.5, y + d.y * r * 0.5, z + d.z * r * 0.5], r * 0.68, P, 1, 1.1, 1);
+  ball(parent, [x + d.x * r * 0.95 + r * 0.12, y + r * 0.32, z + d.z * r * 0.95], r * 0.24, W);
 }
+let _ew, _ed;
+const EYE_WHITE = () => _ew || (_ew = Object.assign(new THREE.MeshBasicMaterial({ color: '#FFFFFF' }), { userData: { noOutline: true } }));
+const EYE_DARK = () => _ed || (_ed = Object.assign(new THREE.MeshBasicMaterial({ color: '#1A1218' }), { userData: { noOutline: true } }));
 
 // ------------------------------------------------------------ Балалар
 export const LOOK_OPTIONS = {
@@ -56,95 +62,255 @@ export function lookFromName(name) {
   return { type: pick('type', 1), skin: pick('skin', 3), hair: pick('hair', 6), hat: pick('hat', 9), coat: pick('coat', 12) };
 }
 
+// ------------------------------------------------------------ Ою-өрнек текстуралары, контур және біріктіру
+const texCache = new Map();
+function canvasTex(key, w, h, draw) {
+  if (!texCache.has(key)) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t);
+  }
+  return texCache.get(key);
+}
+// Қошқар мүйіз: ортасынан екі жаққа ширатылған мүйіз
+export function ram(x, cx, cy, s, color, lw) {
+  x.strokeStyle = color; x.lineWidth = lw; x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const d of [-1, 1]) {
+    x.beginPath(); x.moveTo(cx, cy + s * 0.85);
+    x.bezierCurveTo(cx, cy + s * 0.1, cx + d * s * 0.15, cy - s * 0.55, cx + d * s * 0.7, cy - s * 0.55);
+    x.bezierCurveTo(cx + d * s * 1.12, cy - s * 0.55, cx + d * s * 1.12, cy + s * 0.08, cx + d * s * 0.74, cy + s * 0.08);
+    x.bezierCurveTo(cx + d * s * 0.5, cy + s * 0.08, cx + d * s * 0.48, cy - s * 0.26, cx + d * s * 0.7, cy - s * 0.28);
+    x.stroke();
+  }
+}
+// Ою жолағы: түсті жолақ, екі жиегінде алтын сызық, ортасында қатар қошқар мүйіз
+export function ornamentBand(x, y0, h, w, n, base, line) {
+  x.fillStyle = base; x.fillRect(0, y0, w, h);
+  x.fillStyle = line; x.fillRect(0, y0, w, h * 0.09); x.fillRect(0, y0 + h * 0.91, w, h * 0.09);
+  for (let i = 0; i < n; i++) ram(x, (i + 0.5) * w / n, y0 + h * 0.52, h * 0.3, line, Math.max(2, h * 0.07));
+}
+function coatTex(color) {
+  return canvasTex('coat' + color, 512, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, shade(color, 0.05)); g.addColorStop(1, color);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    ornamentBand(x, h * 0.8, h * 0.2, w, 8, shade(color, -0.12), '#F2C14E');
+    x.fillStyle = '#F2C14E'; x.fillRect(0, 0, 9, h); x.fillRect(w - 9, 0, 9, h);           // алдыңғы жиек
+    x.fillStyle = shade(color, -0.2); x.fillRect(9, 0, 3, h); x.fillRect(w - 12, 0, 3, h);
+  });
+}
+function hatTex(color) {
+  return canvasTex('hat' + color, 512, 128, (x, w, h) => ornamentBand(x, 0, h, w, 6, color, '#F2C14E'));
+}
+const mapMats = new Map();
+export function toonMap(tex) {
+  if (!mapMats.has(tex)) mapMats.set(tex, new THREE.MeshToonMaterial({ color: '#FFFFFF', map: tex, gradientMap: gradient }));
+  return mapMats.get(tex);
+}
+// Мультфильмдегідей қою контур: кері бет, нормаль бойымен сәл үлкейтілген
+const outlines = new Map();
+function outlineMat(t, color) {
+  const key = t + color;
+  if (!outlines.has(key)) {
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${t.toFixed(4)};`); };
+    m.customProgramCacheKey = () => 'outline' + key;
+    outlines.set(key, m);
+  }
+  return outlines.get(key);
+}
+function mergeGeos(list) {
+  const parts = list.map(([geo, mat]) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(mat); return g; });
+  const n = parts.reduce((a, g) => a + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+  for (const g of parts) {
+    const c = g.attributes.position.count;
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+    o += c; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.computeBoundingSphere(); return out;
+}
+// Бір топтағы бір материалды бөлшектерді бір торға біріктіреді (телефонда жеңіл жүреді) және контур қосады.
+// Қозғалатын топтар (қол, бас, аяқ, құйрық) бөлек қалады.
+export function bake(root, { outline = 0, color = '#2E2440' } = {}) {
+  const visit = (node) => {
+    const buckets = new Map();
+    for (const c of [...node.children]) {
+      if (c.isMesh && !c.children.length && !c.userData.keep && c.geometry.attributes.normal) {
+        c.updateMatrix(); if (!buckets.has(c.material)) buckets.set(c.material, []); buckets.get(c.material).push(c);
+      } else visit(c);
+    }
+    for (const [mat, ms] of buckets) {
+      const geo = mergeGeos(ms.map((m) => [m.geometry, m.matrix]));
+      ms.forEach((m) => { node.remove(m); m.geometry.dispose(); });
+      const mesh = new THREE.Mesh(geo, mat); node.add(mesh);
+      if (outline && !mat.userData.noOutline && mat.side !== THREE.DoubleSide) mesh.add(new THREE.Mesh(geo, outlineMat(outline, color)));
+    }
+  };
+  visit(root); return root;
+}
+const flat = (color) => { const m = new THREE.MeshBasicMaterial({ color }); m.userData.noOutline = true; return m; };
+const EYE_W = flat('#FFFFFF'), IRIS = flat('#4A2C1A'), PUPIL = flat('#140C12'), MOUTH = flat('#7A2632'), TONGUE = flat('#E86F72');
+const BLUSH = new THREE.MeshToonMaterial({ color: '#F39A8A', gradientMap: gradient }); BLUSH.userData.noOutline = true;
+WHITE.userData.noOutline = true;
+const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // pose: 'sit' (дастарқан басында малдас құрып отырады), 'stand', 'ride' (атта отырады, қолы тізгінде) немесе 'pull' (қолы алға созылған).
 // Бет +X жаққа қарайды. g.userData.arms: иықтан айналатын екі қол (ойындарда сермейді).
 export function makeKid(look, pose = 'sit') {
   const L = cleanLook(look);
   const g = new THREE.Group(), k = new THREE.Group(); g.add(k);
   k.rotation.y = Math.PI / 2; // ішкі топ +Z жаққа салынады, сыртқы топта бет +X жаққа қарайды
-  const skin = toon(L.skin), hair = toon(L.hair), coat = toon(L.coat), trim = toon('#E9A93B'), boot = toon('#3A2A22'), pants = toon('#2E3558');
+  const skin = toon(L.skin), hair = toon(L.hair), hairDark = toon(shade(L.hair, -0.06)), coat = toon(L.coat), trim = toon('#F2C14E'),
+    boot = toon('#4A2E22'), bootTop = toon('#6B3E2A'), pants = toon('#2E3558'), red = toon('#C4473A');
   const sit = pose === 'sit', ride = pose === 'ride';
   const hip = sit ? 0.18 : ride ? 0.4 : 0.62;
-  // Аяқ
+  // Етік: ұшы сәл қайқы, қонышында алтын жиек
+  const etik = (p, dir = [0, 0, 1], up = 0.26) => {
+    const [x, y, z] = p;
+    ball(k, [x + dir[0] * 0.04, y, z + dir[2] * 0.04], 0.085, boot, 1 + Math.abs(dir[0]) * 0.5, 0.72, 1 + Math.abs(dir[2]) * 0.5);
+    const toe = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 10), boot);
+    toe.position.set(x + dir[0] * 0.15, y + 0.035, z + dir[2] * 0.15); toe.rotation.set(dir[2] * 1.0, 0, -dir[0] * 1.0); k.add(toe);
+    if (up) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.078, up, 14), bootTop); sh.position.set(x, y + up / 2, z); k.add(sh);
+      const b = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.016, 6, 16), trim); b.rotation.x = Math.PI / 2; b.position.set(x, y + up, z); k.add(b); }
+  };
   if (sit) {
-    for (const s of [-1, 1]) { limb(k, [0.13 * s, 0.12, 0.05], [-0.1 * s, 0.1, 0.32], 0.09, 0.08, pants); ball(k, [-0.14 * s, 0.1, 0.36], 0.085, boot, 1.3, 0.8, 1); }
+    for (const s of [-1, 1]) { limb(k, [0.13 * s, 0.12, 0.05], [-0.1 * s, 0.1, 0.32], 0.09, 0.08, pants); etik([-0.14 * s, 0.09, 0.36], [-s, 0, 0.3], 0); }
   } else if (ride) {
-    // Аттың екі жағына салбырап тұрған аяқ, етік үзеңгіде
-    for (const s of [-1, 1]) { limb(k, [0.12 * s, hip, 0.02], [0.3 * s, hip - 0.12, 0.16], 0.085, 0.08, pants); limb(k, [0.3 * s, hip - 0.12, 0.16], [0.3 * s, hip - 0.42, 0.08], 0.08, 0.07, pants); ball(k, [0.3 * s, hip - 0.46, 0.13], 0.085, boot, 1, 0.75, 1.4); }
+    for (const s of [-1, 1]) {
+      limb(k, [0.12 * s, hip, 0.02], [0.3 * s, hip - 0.12, 0.16], 0.085, 0.08, pants);
+      limb(k, [0.3 * s, hip - 0.12, 0.16], [0.3 * s, hip - 0.3, 0.1], 0.08, 0.075, pants);
+      etik([0.3 * s, hip - 0.5, 0.1], [0, 0, 1], 0.2);
+    }
   } else {
-    for (const s of [-1, 1]) { limb(k, [0.1 * s, hip, 0], [0.1 * s, 0.12, 0], 0.085, 0.075, pants); ball(k, [0.1 * s, 0.07, 0.04], 0.09, boot, 1, 0.75, 1.4); }
+    for (const s of [-1, 1]) { limb(k, [0.1 * s, hip, 0], [0.1 * s, 0.3, 0], 0.088, 0.08, pants); etik([0.1 * s, 0.06, 0.0], [0, 0, 1], 0.26); }
   }
-  // Шапан: етегі кең, иығы тар; алдында алтын жиек, белбеу
-  const coatH = 0.5;
-  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.17, sit ? 0.33 : ride ? 0.3 : 0.27, coatH, 18), coat); robe.position.y = hip + coatH / 2 - 0.02; k.add(robe);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(sit ? 0.325 : ride ? 0.295 : 0.265, 0.025, 6, 22), trim); hem.rotation.x = Math.PI / 2; hem.position.y = hip - 0.01; k.add(hem);
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.03, 6, 22), toon('#8E2E25')); belt.rotation.x = Math.PI / 2; belt.position.y = hip + 0.2; k.add(belt);
-  const front = new THREE.Mesh(new THREE.BoxGeometry(0.035, coatH * 0.92, 0.02), trim); front.position.set(0, hip + coatH / 2, sit ? 0.255 : 0.215); front.rotation.x = -0.27; k.add(front);
-  const shoulderY = hip + coatH - 0.04;
-  ball(k, [0, shoulderY, 0], 0.18, coat, 1.25, 0.6, 1);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 18), trim); collar.rotation.x = Math.PI / 2; collar.position.y = shoulderY + 0.07; k.add(collar);
-  // Қол: иықтан айналатын топ. Отырғанда тізеде, тұрғанда төмен, атта тізгінде, тартқанда алға созылған
+  // Шапан: етегі кең, белі сәл қысыңқы; етегінде ою, алдында алтын жиек
+  const rb = sit ? 0.34 : ride ? 0.3 : 0.28;
+  const lo = sit ? -0.03 : -0.12;
+  const prof = [[rb + (sit ? 0 : 0.02), lo], [rb * 0.95, 0.08], [0.225, 0.22], [0.205, 0.3], [0.21, 0.4], [0.19, 0.47], [0.12, 0.52], [0.06, 0.53]]
+    .map(([r, y]) => new THREE.Vector2(r, hip + y));
+  const robe = new THREE.Mesh(new THREE.LatheGeometry(prof, 32), toonMap(coatTex(L.coat))); k.add(robe);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(rb, 0.018, 6, 32), trim); hem.rotation.x = Math.PI / 2; hem.position.y = hip + lo; hem.scale.setScalar((rb + (sit ? 0 : 0.02)) / rb); k.add(hem);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.032, 8, 28), toon('#8E2E25')); belt.rotation.x = Math.PI / 2; belt.position.y = hip + 0.25; k.add(belt);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.03), trim); buckle.position.set(0, hip + 0.25, 0.235); k.add(buckle);
+  const shoulderY = hip + 0.46;
+  ball(k, [0, shoulderY, 0], 0.19, coat, 1.2, 0.55, 0.95);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.08, 18), trim); collar.position.y = shoulderY + 0.08; k.add(collar);
+  ball(k, [0, shoulderY + 0.13, 0], 0.085, skin);                                                        // мойын
+  // Қол: иықтан айналатын топ. Жеңі білекке қарай кеңейеді, қолғап тәрізді домалақ алақан
   const arms = [];
   for (const s of [-1, 1]) {
-    const pv = new THREE.Group(); pv.position.set(0.2 * s, shoulderY, 0); k.add(pv);
-    const el = sit ? [0.07 * s, -0.24, 0.1] : ride ? [0.05 * s, -0.22, 0.16] : pose === 'pull' ? [0.02 * s, -0.12, 0.22] : [0.06 * s, -0.24, 0.02];
-    const hand = sit ? [0.02 * s, hip + 0.06 - shoulderY, 0.25] : ride ? [-0.1 * s, -0.3, 0.34] : pose === 'pull' ? [-0.1 * s, -0.16, 0.44] : [0.07 * s, -0.45, 0.05];
-    limb(pv, [0, 0, 0], el, 0.07, 0.065, coat); limb(pv, el, hand, 0.065, 0.055, coat);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.018, 6, 14), trim); cuff.position.set(...hand); cuff.lookAt(el[0], el[1], el[2]); pv.add(cuff);
-    ball(pv, [hand[0] + 0.01 * s, hand[1] - 0.03, hand[2] + 0.02], 0.055, skin);
+    const pv = new THREE.Group(); pv.position.set(0.21 * s, shoulderY, 0); k.add(pv);
+    const el = sit ? [0.07 * s, -0.24, 0.1] : ride ? [0.05 * s, -0.22, 0.16] : pose === 'pull' ? [0.02 * s, -0.12, 0.22] : [0.07 * s, -0.24, 0.02];
+    const hand = sit ? [0.02 * s, hip + 0.06 - shoulderY, 0.25] : ride ? [-0.1 * s, -0.3, 0.34] : pose === 'pull' ? [-0.1 * s, -0.16, 0.44] : [0.08 * s, -0.44, 0.05];
+    limb(pv, [0, 0, 0], el, 0.078, 0.07, coat); limb(pv, el, hand, 0.07, 0.082, coat);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 6, 16), trim); cuff.position.set(...hand); cuff.lookAt(el[0], el[1], el[2]); pv.add(cuff);
+    const dx = hand[0] - el[0], dy = hand[1] - el[1], dz = hand[2] - el[2], dl = Math.hypot(dx, dy, dz);
+    const hp = [hand[0] + dx / dl * 0.06, hand[1] + dy / dl * 0.06, hand[2] + dz / dl * 0.06];
+    ball(pv, hp, 0.062, skin, 1, 1.1, 0.85);
+    ball(pv, [hp[0] - 0.045 * s, hp[1] + 0.015, hp[2] + 0.02], 0.026, skin);                           // бас бармақ
     arms.push(pv);
   }
-  // Бас
-  const headY = shoulderY + 0.33, R = 0.29;
+  // Бас: үлкен, домалақ, ұрты толық
+  const headY = shoulderY + 0.38, R = 0.32;
   const head = new THREE.Group(); head.position.y = headY; k.add(head);
-  ball(head, [0, 0, 0], R, skin, 1, 0.97, 0.96, 24);
-  ball(head, [0, -0.02, R * 0.93], 0.035, toon(shade(L.skin, -0.12)));          // мұрын
+  // Жұмыртқа тәрізді бас: ұрты толық, біртұтас тегіс бет (тігісі көрінбейді)
+  const hp = []; for (let i = 0; i <= 24; i++) { const t = (i / 24) * Math.PI; hp.push(new THREE.Vector2(Math.max(0.0001, R * Math.sin(t) * (1 + 0.07 * Math.sin(2 * t))), -R * 0.96 * Math.cos(t))); }
+  const skull = new THREE.Mesh(new THREE.LatheGeometry(hp, 36), skin); skull.scale.x = 1.04; head.add(skull);
   for (const s of [-1, 1]) {
-    eye(head, 0.1 * s, 0.02, R * 0.86, 0.05);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.016, 0.02), hair); brow.position.set(0.1 * s, 0.12, R * 0.9); brow.rotation.z = -0.15 * s; head.add(brow);
-    ball(head, [0.17 * s, -0.07, R * 0.8], 0.045, toon('#F09A8A'), 1.2, 0.7, 0.4);   // ұялшақ ұрт
-    ball(head, [R * 0.98 * s, -0.01, 0], 0.06, skin, 0.5, 1, 0.8);                    // құлақ
+    ball(head, [R * 1.01 * s, -0.03, 0], 0.066, skin, 0.45, 1, 0.75);                                     // құлақ
+    ball(head, [R * 1.04 * s, -0.03, 0.005], 0.035, toon(shade(L.skin, -0.08)), 0.3, 0.8, 0.6);
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.013, 6, 14, Math.PI * 0.8), toon('#8E2E25'));
-  smile.position.set(0, -0.09, R * 0.9); smile.rotation.z = Math.PI + Math.PI * 0.1; head.add(smile);
-  // Шаш
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(R * 1.05, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hair); cap.position.y = 0.01; cap.rotation.x = -0.32; head.add(cap);
-  ball(head, [0, 0.0, -R * 0.35], R * 0.9, hair, 1, 0.95, 0.8);                      // желке
-  if (L.type === 'girl') {
-    // Екі бұрым, ұшында қызыл лента
-    for (const s of [-1, 1]) {
-      let p = [0.22 * s, -0.08, -0.12];
-      for (let i = 0; i < 4; i++) { const q = [0.24 * s, -0.08 - (i + 1) * 0.1, -0.1 + i * 0.015]; ball(head, q, 0.06 - i * 0.006, hair); p = q; }
-      ball(head, [p[0], p[1] - 0.05, p[2]], 0.045, toon('#C4473A'), 1.4, 0.8, 1);
+  { const nm = new THREE.MeshToonMaterial({ color: shade(L.skin, -0.06), gradientMap: gradient }); nm.userData.noOutline = true; ball(head, [0, -0.035, 0.322], 0.03, nm, 1.25, 0.9, 0.8); }                      // мұрын
+  // Көз: ақ, қоңыр қарашық, қара көз, екі жылтыр нүкте. eyes тобы жыпылықтайды
+  const eyes = new THREE.Group(); eyes.position.y = 0.012; head.add(eyes);
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.position.set(0.118 * s, 0, 0.272); e.rotation.y = 0.22 * s; eyes.add(e);
+    ball(e, [0, 0, 0], 0.07, EYE_W, 0.85, 1.05, 0.45);
+    ball(e, [0, -0.006, 0.017], 0.052, IRIS, 0.75, 0.95, 0.4);
+    ball(e, [0, -0.006, 0.03], 0.029, PUPIL, 0.8, 1, 0.4);
+    ball(e, [0.018 * s, 0.022, 0.042], 0.016, WHITE);
+    ball(e, [-0.012 * s, -0.024, 0.04], 0.008, WHITE);
+    if (L.type === 'girl') for (const j of [0, 1]) {
+      const lash = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 6), PUPIL);
+      lash.position.set((0.052 + j * 0.012) * s, 0.05 - j * 0.02, 0.012); lash.rotation.z = -s * (0.7 + j * 0.45); e.add(lash);
     }
-    ball(head, [0, 0.17, 0.2], 0.09, hair, 1.8, 0.6, 0.8);                           // маңдайдағы шаш
-  } else {
-    ball(head, [0.06, 0.18, 0.18], 0.08, hair, 1.8, 0.55, 0.9);                       // кекіл
+    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.012, 6, 14, Math.PI * 0.7), hairDark);
+    brow.position.set(0.118 * s, 0.12, 0.29); brow.rotation.set(-0.15, 0.22 * s, Math.PI * 0.15 - 0.12 * s); head.add(brow);
+    const blush = ball(head, [0.185 * s, -0.075, 0.262], 0.046, BLUSH, 1.3, 0.7, 0.3); blush.rotation.y = 0.62 * s;
   }
-  // Бас киім
-  const hatTop = R * 0.82;
+  // Күлімдеген ашық ауыз
+  const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.052, 20, Math.PI, Math.PI), MOUTH); mouth.position.set(0, -0.105, 0.317); mouth.rotation.x = 0.3; head.add(mouth);
+  const tongue = new THREE.Mesh(new THREE.CircleGeometry(0.026, 14), TONGUE); tongue.scale.set(1, 0.55, 1); tongue.position.set(0, -0.14, 0.308); tongue.rotation.x = 0.3; head.add(tongue);
+  // Шаш
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hair); cap.position.y = 0.02; cap.rotation.x = -0.36; head.add(cap);
+  ball(head, [0, -0.02, -R * 0.3], R * 0.96, hair, 1.03, 0.98, 0.82, 24);
+  if (L.type === 'girl') {
+    for (const s of [-1, 1]) {
+      const bang = ball(head, [0.1 * s, 0.18, 0.21], 0.12, hair, 1.25, 0.55, 0.6); bang.rotation.z = 0.38 * s;
+      ball(head, [0.275 * s, -0.06, 0.1], 0.07, hair, 0.55, 1.6, 0.75);                                     // бет жақтағы шаш
+      // Өрілген бұрым: кезектесіп ығысқан бунақтар, ұшында қызыл бантик пен шолпы
+      let q = [0.25 * s, -0.1, -0.15];
+      for (let i = 0; i < 6; i++) {
+        q = [(0.27 + (i % 2) * 0.018) * s, -0.13 - i * 0.075, -0.13 + i * 0.03];
+        const seg = ball(head, q, 0.058 - i * 0.004, i % 2 ? hairDark : hair, 1, 1.25, 1); seg.rotation.z = (i % 2 ? 0.45 : -0.45) * s;
+      }
+      const tie = [q[0], q[1] - 0.065, q[2]];
+      for (const d of [-1, 1]) { const bw = ball(head, [tie[0] + d * 0.04, tie[1], tie[2]], 0.04, red, 1.2, 0.7, 0.5); bw.rotation.z = d * 0.4; }
+      ball(head, tie, 0.02, red);
+      ball(head, [tie[0], tie[1] - 0.06, tie[2]], 0.024, trim, 1, 1, 0.35);
+    }
+  } else {
+    for (let i = 0; i < 5; i++) {
+      const x = -0.17 + i * 0.085, y = 0.19 - Math.abs(x) * 0.35, z = Math.sqrt(Math.max(0.01, (R * 1.04) ** 2 - x * x - y * y)) * 0.97;
+      const t = ball(head, [x, y, z], 0.075, hair, 0.7, 1.15, 0.5); t.rotation.set(-0.5, 0, 0.55);
+    }
+    for (const s of [-1, 1]) ball(head, [0.275 * s, -0.03, 0.06], 0.06, hair, 0.5, 1.15, 0.8);
+  }
+  // Бас киім (сәл артқа шалқайған)
+  const hat = new THREE.Group(); hat.position.y = R * 0.8; hat.rotation.x = -0.16; head.add(hat);
   if (L.hat === 'taqiya' || L.hat === 'uki') {
-    const col = L.type === 'girl' ? '#C4473A' : '#1E2547';
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.13, 20), toon(col)); t.position.y = hatTop; t.rotation.x = -0.12; head.add(t);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.02, 6, 22), trim); band.rotation.x = Math.PI / 2 - 0.12; band.position.y = hatTop - 0.05; head.add(band);
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; ball(head, [Math.sin(a) * 0.13, hatTop + 0.07, Math.cos(a) * 0.13 - 0.01], 0.022, trim, 1, 0.4, 1); }
+    const col = L.hat === 'uki' || L.type === 'girl' ? '#B83A32' : '#1E2547';
+    const side = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.238, 0.15, 32, 1, true), toonMap(hatTex(col))); side.position.y = 0.07; hat.add(side);
+    ball(hat, [0, 0.145, 0], 0.205, toon(col), 1, 0.22, 1, 28);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; const p = ball(hat, [Math.sin(a) * 0.1, 0.183, Math.cos(a) * 0.1], 0.05, trim, 1, 0.25, 0.45); p.rotation.y = a; }
+    ball(hat, [0, 0.19, 0], 0.03, trim);
     if (L.hat === 'uki') {
-      // Үкі: ақ қауырсын шоғыры
-      for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 6), toon('#FFFFFF')); f.position.set(-0.02 + (i - 2) * 0.025, hatTop + 0.17, -0.02); f.rotation.z = (i - 2) * 0.22; head.add(f); }
-      ball(head, [0, hatTop + 0.08, 0], 0.035, trim);
+      // Үкі: ақ қауырсын шоғыры, түбінде алтын түйме
+      for (let i = 0; i < 7; i++) { const f = ball(hat, [(i - 3) * 0.022, 0.31, -0.02 - Math.abs(i - 3) * 0.008], 0.13, toon(i % 2 ? '#FFFFFF' : '#F1EEE8'), 0.2, 1, 0.12, 10); f.rotation.z = (i - 3) * 0.2; }
+      ball(hat, [0, 0.2, -0.01], 0.04, trim);
     }
   } else if (L.hat === 'borik') {
-    const fur = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.075, 8, 22), toon('#6B4A30')); fur.rotation.x = Math.PI / 2 - 0.1; fur.position.y = hatTop - 0.02; head.add(fur);
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#C4473A')); crown.position.y = hatTop + 0.02; crown.scale.y = 1.1; head.add(crown);
-    ball(head, [0, hatTop + 0.24, 0], 0.03, trim);
+    const furM = toon('#7A5536'), furL = toon('#94704C');
+    const fur = new THREE.Mesh(new THREE.TorusGeometry(0.228, 0.078, 10, 30), furM); fur.rotation.x = Math.PI / 2; fur.position.y = 0.0; hat.add(fur);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ball(hat, [Math.sin(a) * 0.25, 0.04 + (i % 2) * 0.02, Math.cos(a) * 0.25], 0.055, i % 2 ? furL : furM, 1, 1, 1, 10); }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.205, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), toonMap(hatTex('#B83A32'))); crown.position.y = 0.04; crown.scale.y = 1.15; hat.add(crown);
+    for (const r of [0, Math.PI / 2]) { const st = new THREE.Mesh(new THREE.TorusGeometry(0.206, 0.011, 6, 24, Math.PI), trim); st.position.y = 0.04; st.scale.y = 1.15; st.rotation.y = r; hat.add(st); }
+    ball(hat, [0, 0.29, 0], 0.035, trim); const ts = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 8), trim); ts.position.y = 0.33; hat.add(ts);
   } else if (L.hat === 'kalpak') {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.42, 4), toon('#F7F0E3')); c.position.y = hatTop + 0.17; c.rotation.y = Math.PI / 4; head.add(c);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 4, 1, true), toon('#1E2547')); brim.material.side = THREE.DoubleSide; brim.position.y = hatTop - 0.01; brim.rotation.y = Math.PI / 4; head.add(brim);
-    ball(head, [0, hatTop + 0.39, 0], 0.03, toon('#1E2547'));
+    const felt = toon('#F7F0E3'), black = new THREE.MeshToonMaterial({ color: '#1E2236', gradientMap: gradient, side: THREE.DoubleSide });
+    const crown = new THREE.Mesh(new THREE.LatheGeometry([[0.235, -0.02], [0.24, 0.06], [0.205, 0.26], [0.13, 0.42], [0.05, 0.49], [0.0, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 28), felt); hat.add(crown);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.245, 0.12, 30, 1, true, 0.4, Math.PI * 2 - 0.8), black); brim.position.y = 0.04; hat.add(brim);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.01, 6, 30, Math.PI * 2 - 0.8), trim); edge.rotation.set(Math.PI / 2, 0, -Math.PI / 2 + 0.4); edge.position.y = 0.1; hat.add(edge);
+    ball(hat, [0, 0.5, 0], 0.035, toon('#1E2236'));
   }
-  g.userData.head = head; g.userData.arms = arms; g.userData.body = k;
+  bake(g, { outline: 0.011 });
+  g.userData.head = head; g.userData.arms = arms; g.userData.body = k; g.userData.eyes = eyes;
+  // Тірі көрінсін: анда-санда жыпылықтайды, ақырын тыныс алады
+  if (!REDUCE) {
+    const seed = Math.random() * 10; let next = performance.now() / 1000 + 1 + Math.random() * 3;
+    const anchor = k.children.find((c) => c.isMesh);
+    if (anchor) anchor.onBeforeRender = () => {
+      const t = performance.now() / 1000; let sy = 1;
+      if (t > next) { const d = t - next; if (d < 0.16) sy = Math.max(0.1, Math.abs(1 - d / 0.08)); else next = t + 2.5 + Math.random() * 3.5; }
+      eyes.scale.y = sy; head.position.y = headY + Math.sin(t * 2.2 + seed) * 0.006;
+    };
+  }
   return g;
 }
+
 function shade(hex, k) {
   const c = new THREE.Color(hex); const h = {}; c.getHSL(h); c.setHSL(h.h, h.s, Math.max(0, Math.min(1, h.l + k))); return '#' + c.getHexString();
 }
@@ -193,6 +359,7 @@ export function makeHorse({ coat = '#8A5A3B', mane = '#3B2A22', saddle = false, 
   const sock = socks ? toon('#FBF7EE') : null;
   const legs = [[0.34, 0.13], [0.34, -0.13], [-0.4, 0.13], [-0.4, -0.13]].map(([x, z], i) => leg(body, x, z, 0.86, 0.84, 0.06, m, hoof, i < 2 ? sock : null));
   if (foal) { g.scale.setScalar(0.55); body.scale.set(0.95, 1.05, 1); }
+  bake(g, { outline: 0.022 });
   return { g, body, legs, tail, head, gait: foal ? 9 : 7, swing: 0.45 };
 }
 
@@ -217,6 +384,7 @@ export function makeSheep({ lamb = false } = {}) {
   }
   const legs = [[0.15, 0.1], [0.15, -0.1], [-0.16, 0.1], [-0.16, -0.1]].map(([x, z]) => leg(body, x, z, 0.4, 0.4, 0.035, face, face));
   if (lamb) g.scale.setScalar(0.6);
+  bake(g, { outline: 0.016 });
   return { g, body, legs, head, gait: 0, swing: 0 };
 }
 
@@ -235,6 +403,7 @@ export function makeCamel() {
   for (const s of [-1, 1]) { eye(head, 0.1, 0.05, 0.1 * s, 0.035); ball(head, [-0.06, 0.1, 0.08 * s], 0.04, m, 0.8, 1.4, 0.8); ball(head, [0.42, -0.07, 0.04 * s], 0.02, DARK); }
   const tail = new THREE.Group(); tail.position.set(-0.78, 1.42, 0); body.add(tail); bone(tail, [0, 0, 0], [-0.06, -0.38, 0], 0.035, shag); ball(tail, [-0.07, -0.42, 0], 0.06, shag);
   const legs = [[0.3, 0.15], [0.3, -0.15], [-0.36, 0.15], [-0.36, -0.15]].map(([x, z]) => leg(body, x, z, 1.18, 1.18, 0.07, m, hoof));
+  bake(g, { outline: 0.024 });
   return { g, body, legs, tail, head, gait: 4, swing: 0.35 };
 }
 
@@ -259,6 +428,7 @@ export function makeEagle() {
   for (let i = -2; i <= 2; i++) { const f = new THREE.Mesh(feather(0.35, 0.06), fm); f.rotation.set(Math.PI / 2, 0, Math.PI + i * 0.18); tl.add(f); }
   for (const s of [-1, 1]) ball(g, [0.05, -0.15, 0.06 * s], 0.035, beak);
   g.scale.setScalar(1.4);
+  bake(g, { outline: 0.014 });
   return { g, wings };
 }
 
@@ -276,5 +446,6 @@ export function makeDog() {
   for (const s of [-1, 1]) { limb(body, [0.18, 0.5, 0.09 * s], [0.22, 0.05, 0.09 * s], 0.05, 0.045, m); ball(body, [0.25, 0.04, 0.09 * s], 0.05, m, 1.4, 0.7, 1); ball(body, [-0.18, 0.2, 0.13 * s], 0.12, m, 1.3, 0.9, 0.7); }
   const tail = new THREE.Group(); tail.position.set(-0.32, 0.4, 0); body.add(tail);
   bone(tail, [0, 0, 0], [-0.12, 0.25, 0], 0.05, m); ball(tail, [-0.14, 0.3, 0], 0.07, m);
+  bake(g, { outline: 0.016 });
   return { g, body, head, tail };
 }

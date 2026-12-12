@@ -1,7 +1,7 @@
 // Ертегі ауылы: 3D көрініс (Three.js). Деректер мен батырмалар aul.js-те.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { makeKid, makeHorse, makeSheep, makeCamel, makeEagle, makeDog, cleanLook, lookFromName } from './figures.js';
+import { makeKid, makeHorse, makeSheep, makeCamel, makeEagle, makeDog, cleanLook, lookFromName, toon, toonMap, bake, ornamentBand, ram } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -127,34 +127,95 @@ const smokeGeo = new THREE.IcosahedronGeometry(0.22, 0);
 const smokeMat = new THREE.MeshLambertMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.8, flatShading: true });
 const smokes = [];
 
+// Киіз үйдің ою-өрнекті текстуралары (canvas, бір рет салынып, қайта қолданылады)
+const yTex = new Map();
+function ytex(key, w, h, draw) {
+  if (!yTex.has(key)) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; yTex.set(key, t);
+  }
+  return yTex.get(key);
+}
+const tint = (hex, k) => { const c = new THREE.Color(hex), o = {}; c.getHSL(o); c.setHSL(o.h, o.s, Math.max(0, Math.min(1, o.l + k))); return '#' + c.getHexString(); };
+function feltTex(felt, band) {
+  return ytex('wall' + felt + band, 1024, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, tint(felt, 0.03)); g.addColorStop(1, tint(felt, -0.05)); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = tint(felt, -0.08); x.lineWidth = 2; x.setLineDash([10, 8]);
+    for (const y of [0.42, 0.78]) { x.beginPath(); x.moveTo(0, h * y); x.lineTo(w, h * y); x.stroke(); }
+    x.setLineDash([]);
+    if (band) ornamentBand(x, 0, h * 0.26, w, 12, '#B83A32', '#F2C14E');
+  });
+}
+function roofTex(felt) {
+  return ytex('roof' + felt, 1024, 256, (x, w, h) => {
+    x.fillStyle = tint(felt, 0.02); x.fillRect(0, 0, w, h);
+    x.strokeStyle = tint(felt, -0.07); x.lineWidth = 3;
+    for (let i = 0; i < 28; i++) { const X = (i + 0.5) * w / 28; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, h); x.stroke(); }  // уықтардың ізі
+    x.fillStyle = '#B83A32'; x.fillRect(0, h * 0.9, w, h * 0.1); x.fillStyle = '#F2C14E'; x.fillRect(0, h * 0.88, w, h * 0.025);
+  });
+}
+function doorTex(color) {
+  return ytex('door' + color, 128, 192, (x, w, h) => {
+    x.fillStyle = color; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#F2C14E'; x.lineWidth = 7; x.strokeRect(8, 8, w - 16, h - 16); x.lineWidth = 3; x.strokeRect(20, 20, w - 40, h - 40);
+    ram(x, w / 2, h * 0.36, 26, '#F2C14E', 5); ram(x, w / 2, h * 0.7, 20, '#F2C14E', 4);
+  });
+}
+const rugTex = ytex('rug', 256, 256, (x, w) => {
+  x.fillStyle = '#E9A93B'; x.beginPath(); x.arc(w / 2, w / 2, w / 2, 0, 7); x.fill();
+  x.fillStyle = '#B83A32'; x.beginPath(); x.arc(w / 2, w / 2, w * 0.4, 0, 7); x.fill();
+  x.fillStyle = '#F7E3B0'; x.beginPath(); x.arc(w / 2, w / 2, w * 0.18, 0, 7); x.fill();
+  for (let i = 0; i < 4; i++) { x.save(); x.translate(w / 2, w / 2); x.rotate(i * Math.PI / 2); ram(x, 0, -w * 0.29, 22, '#F2C14E', 6); x.restore(); }
+  ram(x, w / 2, w / 2 + 4, 18, '#B83A32', 5);
+});
+const bandTex = ytex('band', 1024, 64, (x, w, h) => ornamentBand(x, 0, h, w, 14, '#B83A32', '#F2C14E'));
+const Y = { red: toon('#C4473A'), gold: toon('#E9A93B'), wood: toon('#8A5A3B'), woodDark: toon('#6E4329'), rope: toon('#5B3A28'), white: toon('#F7F0E3') };
 function makeYurt(p) {
   const g = new THREE.Group();
-  const has = (id) => hasPart(p, id), R = 1.25, H = 0.95;
+  const has = (id) => hasPart(p, id), R = 1.25, H = 0.95, felt = p.felt || '#F7F0E3';
   if (has('kerege') && !has('tuyrlyq')) { const w = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24, 1, true), latticeMat); w.position.y = H / 2; g.add(w); }
   if (has('uyq') && !has('tuyrlyq')) {
     const up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const from = new THREE.Vector3(Math.cos(a) * R, H, Math.sin(a) * R);
-      const to = new THREE.Vector3(Math.cos(a) * 0.28, H + 0.78, Math.sin(a) * 0.28);
-      const dir = to.clone().sub(from);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, dir.length(), 4), M.red);
-      pole.position.copy(from).add(to).multiplyScalar(0.5);
-      pole.quaternion.setFromUnitVectors(up, dir.normalize());
-      g.add(pole);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const from = new THREE.Vector3(Math.cos(a) * R, H, Math.sin(a) * R), mid = new THREE.Vector3(Math.cos(a) * R * 0.7, H + 0.5, Math.sin(a) * R * 0.7);
+      const to = new THREE.Vector3(Math.cos(a) * 0.3, H + 0.78, Math.sin(a) * 0.3);
+      for (const [A, B] of [[from, mid], [mid, to]]) {
+        const dir = B.clone().sub(A);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, dir.length(), 6), Y.red);
+        pole.position.copy(A).add(B).multiplyScalar(0.5); pole.quaternion.setFromUnitVectors(up, dir.normalize()); g.add(pole);
+      }
     }
   }
-  if (has('shanyraq')) { const sh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 6, 16), M.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.78; g.add(sh); }
   if (has('tuyrlyq')) {
-    const felt = mat(p.felt);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 24), felt); wall.position.y = H / 2; g.add(wall);
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.3, R + 0.08, 0.8, 24), felt); roof.position.y = H + 0.4; g.add(roof);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.01, H, 40, 1, true), toonMap(feltTex(felt, has('baskur')))); wall.position.y = H / 2; g.add(wall);
+    const prof = [[R + 0.1, H - 0.03], [R * 0.97, H + 0.16], [R * 0.74, H + 0.46], [0.48, H + 0.68], [0.33, H + 0.78]].map(([r, y]) => new THREE.Vector2(r, y));
+    const roof = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), toonMap(roofTex(felt))); g.add(roof);
+    for (const y of [H * 0.4, H * 0.72]) { const r = new THREE.Mesh(new THREE.TorusGeometry(R + 0.012, 0.014, 6, 48), Y.rope); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
   }
-  if (has('esik')) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.12), mat(p.door)); d.position.set(0, 0.36, R - 0.02); g.add(d); const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), M.gold); o.position.set(0, 0.42, R + 0.06); g.add(o); }
-  if (has('baskur')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 24, 1, true), M.red); band.position.y = H - 0.1; g.add(band); }
-  if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), M.gold); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.75); g.add(rug); const r2 = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.33, 20), M.red); r2.rotation.x = -Math.PI / 2; r2.position.set(0, 0.05, R + 0.75); g.add(r2); }
-  if (has('sandyq')) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.38, 0.38), M.woodDark); ch.position.set(R + 0.55, 0.19, 0.5); g.add(ch); const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), M.gold); lid.position.set(R + 0.55, 0.4, 0.5); g.add(lid); }
-  if (has('dombyra')) { const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat('#B5763F')); body.scale.set(0.8, 1, 0.4); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 4), M.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck); }
+  if (has('shanyraq')) {
+    const sh = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 24), Y.gold); sh.rotation.x = Math.PI / 2; sh.position.y = H + 0.79; g.add(sh);
+    for (const r of [0, Math.PI / 2]) { const k = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.022, 6, 16, Math.PI), Y.red); k.scale.y = 0.45; k.rotation.y = r; k.position.y = H + 0.79; g.add(k); }  // күлдіреуіш
+  }
+  if (has('esik')) {
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.84, 0.1), Y.woodDark); fr.position.set(0, 0.42, R - 0.01); g.add(fr);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.74, 0.12), [Y.woodDark, Y.woodDark, Y.woodDark, Y.woodDark, toonMap(doorTex(p.door || '#C4473A')), Y.woodDark]);
+    d.position.set(0, 0.38, R + 0.01); d.userData.keep = true; g.add(d);
+  }
+  if (has('baskur') && !has('tuyrlyq')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.14, 40, 1, true), toonMap(bandTex)); band.position.y = H - 0.1; g.add(band); }
+  if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(0.48, 32), toonMap(rugTex)); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.04, R + 0.78); g.add(rug); }
+  if (has('sandyq')) {
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36, 0.38), Y.red); ch.position.set(R + 0.55, 0.2, 0.5); g.add(ch);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.08, 0.42), Y.gold); lid.position.set(R + 0.55, 0.41, 0.5); g.add(lid);
+    for (const dx of [-0.26, 0.26]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.4), Y.gold); s.position.set(R + 0.55 + dx, 0.2, 0.5); g.add(s); }
+    for (const dx of [-0.31, 0.31]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), Y.woodDark); f.position.set(R + 0.55 + dx, 0.02, 0.5); g.add(f); }
+  }
+  if (has('dombyra')) {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), toon('#C27F45')); body.scale.set(0.75, 1, 0.38); body.position.set(-R - 0.3, 0.25, 0.7); g.add(body);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), toon('#3A2418')); hole.position.set(-R - 0.3, 0.3, 0.7 + 0.085); g.add(hole);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.9, 8), Y.woodDark); neck.position.set(-R - 0.2, 0.75, 0.7); neck.rotation.z = -0.2; g.add(neck);
+  }
+  bake(g, { outline: 0.02 });
   if (has('tutin')) for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(smokeGeo, smokeMat); s.userData.phase = i / 3; s.userData.base = H + 0.9; g.add(s); smokes.push(s); }
   return g;
 }
