@@ -534,6 +534,7 @@ function placeHomes(homes) {
   return n0 + n1 + n2; // ауылға сыйған үй саны
 }
 // Баланың өзі үйінің есігінің жанында тұрады (бейнесін өзі таңдайды)
+const _v = new THREE.Vector3();
 function addOwner(y, h) {
   if (!h.me) return;
   const k = makeKid(h.avatar ? cleanLook(h.avatar) : lookFromName(h.nickname), 'stand');
@@ -763,6 +764,9 @@ renderer.setAnimationLoop(() => {
       eagle.g.position.set(9, 12, -6);
       for (const sm of smokes) sm.position.set(0, sm.userData.base + sm.userData.phase * 1.2, 0);
     }
+    // Үйінің жанындағы бала әрдайым камераға бұрылып тұрады
+    const me = yurts.find((v) => v.userData.owner);
+    if (me) { const o = me.userData.owner, wp = o.getWorldPosition(_v); o.lookAt(camera.position.x, wp.y, camera.position.z); o.rotateY(-Math.PI / 2); }
     if (markerHome != null) {
       const y = yurts.find((v) => v.userData.home.id === markerHome);
       if (y) { marker.position.set(y.position.x, 3.5 + (reduce ? 0 : Math.sin(t * 3) * 0.2), y.position.z); marker.rotation.y = t; }
