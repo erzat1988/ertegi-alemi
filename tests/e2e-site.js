@@ -25,8 +25,15 @@ async function checkFit(page, label) {
   assert(!r.small.length, `${label}: small targets ${r.small}`);
 }
 
-const LIB = '#homeBottom.lib:not([hidden]) .cover, #sheet:not([hidden]) .cover';
-const libRoot = async (page) => ((await page.$('#homeBottom.lib:not([hidden])')) ? '#homeBottomIn' : '#sheetIn');
+const LIB = '#sheet:not([hidden]) .cover';
+const libRoot = async () => '#sheetIn';
+// Ертегі үйі: 3D-де мұқабалар керегеде, тізім «Іздеу» батырмасымен ашылады; 3D жоқта бірден тізім
+async function openLibList(page) {
+  await page.click('#dLib');
+  await page.waitForSelector('#libSearch, #sheet:not([hidden]) .cover', { timeout: 30000 });
+  if (await page.$('#libSearch')) await page.click('#libSearch');
+  await page.waitForSelector(LIB);
+}
 
 async function villageReady(page) {
   await page.waitForURL(/aul\.html/);
@@ -145,7 +152,22 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   // Ертегі үйі: іздеу мен сүзгі
   const total = await p1.evaluate(async () => (await (await fetch('/api/stories?size=100')).json()).total);
   assert(total === 100, 'catalog total ' + total);
+  // Керегедегі мұқабаны басу → қысқаша карточка → «Оқуды бастау»
   await p1.click('#dLib');
+  await p1.waitForSelector('#libSearch', { timeout: 30000 });
+  await p1.waitForTimeout(1500);
+  await checkFit(p1, 'library-wall');
+  await p1.screenshot({ path: `${SHOTS}/24a-kerege.png` });
+  const pt = await p1.evaluate(() => window.__ertegiLib.point('tulki-tyrna'));
+  assert(pt, 'cover on the kerege');
+  await p1.waitForTimeout(300);
+  await p1.mouse.click(pt.x, pt.y);
+  await p1.waitForSelector('#libRead', { timeout: 10000 });
+  assert((await p1.textContent('.lib-pick b')).includes('Түлкі'), 'picked cover card');
+  await p1.click('.lib-nav button:has-text("Басқасы")');
+  await p1.waitForSelector('#libSearch');
+  ok('library: covers on the kerege, tap opens the story card');
+  await p1.click('#libSearch');
   await p1.waitForSelector(LIB);
   let root = await libRoot(p1);
   assert((await p1.locator(`${root} .cover`).count()) === 24, 'library shows 24 first');
@@ -168,7 +190,7 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   await p1.waitForTimeout(400);
   await p1.reload();
   await p1.waitForSelector('#loading', { state: 'hidden', timeout: 30000 });
-  await p1.click('#dLib'); await p1.waitForSelector(LIB); root = await libRoot(p1);
+  await openLibList(p1); root = await libRoot(p1);
   assert((await p1.textContent(`${root} .covers`)).includes('Оқуды жалғастыру · 3/5'), 'page saved on server after reload');
   ok('reading progress saved on server');
 
@@ -182,7 +204,7 @@ async function backToVillage(page) { await page.click('#quizIn button:has-text("
   await p1b.fill('#nick', nick1.toLocaleUpperCase('kk')); await p1b.fill('#pw', 'ertegi123'); // кіргенде регистр маңызды емес
   await p1b.click('#loginBtn');
   await villageReady(p1b);
-  await p1b.click('#dLib'); await p1b.waitForSelector(LIB);
+  await openLibList(p1b);
   assert((await p1b.textContent(await libRoot(p1b))).includes('Оқуды жалғастыру · 3/5'), 'continue on another device');
   await checkFit(p1b, 'library-360');
   await c1b.close();

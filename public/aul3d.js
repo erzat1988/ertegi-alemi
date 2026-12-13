@@ -26,10 +26,17 @@ scene.background = DAY_SKY.clone();
 scene.fog = new THREE.Fog(DAY_SKY.clone(), 45, 95);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 const controls = new OrbitControls(camera, canvas);
-controls.enablePan = false;
+// Ауылды еркін қарау: жақындату, алыстап сырттан шолу, үстінен қарау, екі саусақпен жылжыту
+controls.enablePan = true; controls.screenSpacePanning = false;
 controls.enableDamping = !reduce;
-controls.minDistance = 9; controls.maxDistance = 60;
-controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.32;
+controls.minDistance = 6; controls.maxDistance = 95;
+controls.minPolarAngle = 0.05; controls.maxPolarAngle = 1.45;
+controls.addEventListener('change', () => {
+  if (inside) return;
+  const t = controls.target, r = Math.hypot(t.x, t.z);
+  if (r > 26) { camera.position.x -= t.x * (1 - 26 / r); camera.position.z -= t.z * (1 - 26 / r); t.x *= 26 / r; t.z *= 26 / r; }
+  if (t.y < 0) t.y = 0; if (t.y > 8) t.y = 8;
+});
 controls.target.set(0, 1.6, 0);
 camera.position.set(0, 17, 30);
 controls.autoRotateSpeed = 0.6;
@@ -695,6 +702,14 @@ function focus(target, dist, dir) {
   if (reduce) { controls.target.copy(target); camera.position.copy(toPos); return; }
   fly = { fromT: controls.target.clone(), toT: target.clone(), fromP: camera.position.clone(), toP: toPos, t: 0 };
 }
+// Бүкіл ауылды сырттан көру: камера алыстап, аралдың бәрі кадрға сыяды
+function overview() {
+  const phone = innerWidth < innerHeight;
+  const d = camera.position.clone().sub(controls.target).setY(0);
+  if (d.lengthSq() < 0.01) d.set(0, 0, 1);
+  d.normalize().multiplyScalar(0.78).setY(0.62).normalize();
+  focus(new THREE.Vector3(0, 0.5, 0), phone ? 82 : 58, d);
+}
 function focusYurt(y) {
   const out = y.position.clone().setY(0).normalize();
   const phone = innerWidth < innerHeight;
@@ -712,48 +727,172 @@ function focusPlace(name) {
 }
 
 
-// Ертегі үйі (кітапхана): қабырға бойы биік сөрелер, ортада ашық кітап
+// Ертегі үйі (кітапхана): барлық ертегінің мұқабасы керегеге ілулі, ортада ашық кітап
+const LIB_R = 4.72, LIB_EYE = 1.08, LIB_ROWS = [1.72, 1.06, 0.4], LIB_DOOR = Math.PI / 2, LIB_GAP = 0.55;
+const CELL = 204, ATLAS = 2048, PER_ROW = Math.floor(ATLAS / CELL);
+const coverImgs = new Map(); // url → Image (бір рет жүктеледі)
+let libCovers = [], libSel = null, libFrame = null, libStep = 0.148, libSize = 0.62, spin = null;
+const STATE_COLOR = { new: '#2F6DB0', reading: '#C4473A', rereading: '#C4473A', quiz: '#E9A93B', done: '#4F8A5B' };
+
+function wrapLines(g, text, w, max) {
+  const words = text.split(' '), lines = []; let line = '';
+  for (const wd of words) {
+    const t = line ? line + ' ' + wd : wd;
+    if (g.measureText(t).width <= w || !line) line = t; else { lines.push(line); line = wd; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > max) { lines.length = max; let l = lines[max - 1]; while (l.length > 1 && g.measureText(l + '…').width > w) l = l.slice(0, -1); lines[max - 1] = l + '…'; }
+  return lines;
+}
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// Бір ұяшық: сурет, атауы, жағдайы (жаңа / оқып жатырсың / оқылды)
+function drawCell(g, i, it, img) {
+  const x = (i % PER_ROW) * CELL, y = Math.floor(i / PER_ROW) * CELL;
+  g.clearRect(x, y, CELL, CELL);
+  g.fillStyle = '#FFF8EC'; rr(g, x + 3, y + 3, CELL - 6, CELL - 6, 14); g.fill();
+  g.lineWidth = 5; g.strokeStyle = STATE_COLOR[it.state] || '#2F6DB0'; g.stroke();
+  g.save(); rr(g, x + 10, y + 10, CELL - 20, 106, 9); g.clip();
+  g.fillStyle = '#CFE3EA'; g.fillRect(x + 10, y + 10, CELL - 20, 106);
+  if (img) { const k = Math.max((CELL - 20) / img.width, 106 / img.height); const w = img.width * k, h = img.height * k; g.drawImage(img, x + 10 + (CELL - 20 - w) / 2, y + 10 + (106 - h) / 2, w, h); }
+  g.restore();
+  g.fillStyle = '#1E2547'; g.font = '800 21px system-ui, "Segoe UI", Roboto, sans-serif'; g.textBaseline = 'top'; g.textAlign = 'left';
+  wrapLines(g, it.title, CELL - 24, 2).forEach((l, k) => g.fillText(l, x + 12, y + 122 + k * 24));
+  g.font = '700 15px system-ui, "Segoe UI", Roboto, sans-serif'; g.fillStyle = STATE_COLOR[it.state] || '#2F6DB0';
+  g.fillText(wrapLines(g, it.label, CELL - 24, 1)[0], x + 12, y + 174);
+  if (it.state === 'done') { g.fillStyle = '#E9A93B'; g.beginPath(); g.arc(x + CELL - 24, y + 24, 15, 0, 7); g.fill(); g.fillStyle = '#FFF'; g.font = '900 18px system-ui'; g.textAlign = 'center'; g.fillText('★', x + CELL - 24, y + 15); }
+  if (it.state === 'reading' || it.state === 'rereading' || it.state === 'quiz') { g.fillStyle = '#C4473A'; g.beginPath(); g.moveTo(x + CELL - 34, y + 3); g.lineTo(x + CELL - 14, y + 3); g.lineTo(x + CELL - 14, y + 44); g.lineTo(x + CELL - 24, y + 36); g.lineTo(x + CELL - 34, y + 44); g.closePath(); g.fill(); }
+}
+function coverAtlas(items) {
+  const c = document.createElement('canvas'); c.width = c.height = ATLAS; const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  let dirty = 0;
+  items.forEach((it, i) => {
+    let img = coverImgs.get(it.cover);
+    drawCell(g, i, it, img && img.complete && img.naturalWidth ? img : null);
+    if (img && img.complete) return;
+    if (!img) { img = new Image(); img.decoding = 'async'; img.src = it.cover; coverImgs.set(it.cover, img); }
+    img.addEventListener('load', () => { drawCell(g, i, it, img); if (!dirty) dirty = requestAnimationFrame(() => { dirty = 0; tex.needsUpdate = true; }); }, { once: true });
+  });
+  return tex;
+}
+// Ұяшықтың бұрышы: алдыңғы жақтан бастап оңға қарай айналып, есікті айналып өтеді
+function slotAngle(k) {
+  const col = Math.floor(k / LIB_ROWS.length);
+  let a = -Math.PI / 2 - libStep, n = -1;
+  for (let guard = 0; guard < 400; guard++) {
+    a += libStep;
+    const d = Math.abs(Math.atan2(Math.sin(a - LIB_DOOR), Math.cos(a - LIB_DOOR)));
+    if (d < LIB_GAP) continue;
+    if (++n === col) return a;
+  }
+  return a;
+}
+function placeCover(m, k) {
+  const a = slotAngle(k), y = LIB_ROWS[k % LIB_ROWS.length];
+  m.position.set(Math.cos(a) * LIB_R, y, Math.sin(a) * LIB_R); m.lookAt(0, y, 0);
+  m.userData.angle = a; m.userData.home = m.position.clone(); m.visible = true;
+}
+// Сүзгі: сәйкес ертегілер алдыңғы жақтан ретімен ілінеді, қалғандары жасырылады
+function libLayout(ids) {
+  const order = new Map(ids.map((id, i) => [id, i]));
+  libSelect(null);
+  for (const m of libCovers) { const k = order.get(m.userData.cover); if (k == null) m.visible = false; else placeCover(m, k); }
+  libFace(-Math.PI / 2 + (ids.length > LIB_ROWS.length ? libStep / 2 : 0));
+}
+function libSelect(id) {
+  libSel = null;
+  for (const m of libCovers) { if (m.userData.home) { m.position.copy(m.userData.home); m.scale.setScalar(1); } }
+  if (libFrame) libFrame.visible = false;
+  const m = libCovers.find((c) => c.userData.cover === id && c.visible); if (!m) return;
+  libSel = m;
+  const h = m.userData.home;
+  m.position.set(h.x * 0.965, h.y, h.z * 0.965); m.scale.setScalar(1.18);
+  libFrame.position.set(h.x * 0.969, h.y, h.z * 0.969); libFrame.quaternion.copy(m.quaternion); libFrame.scale.setScalar(1.18); libFrame.visible = true;
+  libFace(m.userData.angle, m.position.y);
+}
+// Камераны керегенің берілген тұсына бұру (ортада тұрып айналу)
+function libFace(angle, lookY) {
+  const t = controls.target, cp = camera.position;
+  const from = Math.atan2(t.z - cp.z, t.x - cp.x);
+  let to = angle; while (to - from > Math.PI) to -= Math.PI * 2; while (to - from < -Math.PI) to += Math.PI * 2;
+  const ty = lookY != null ? Math.min(Math.max(lookY - 0.15, 0.7), 1.5) : t.y;
+  if (reduce) { spin = { from: to, to, fromY: ty, toY: ty, t: 1 }; spinStep(0); return; }
+  spin = { from, to, fromY: t.y, toY: ty, t: 0 };
+}
+function spinStep(dt) {
+  if (!spin) return;
+  spin.t = Math.min(1, spin.t + dt / 0.7); const k = 1 - Math.pow(1 - spin.t, 3);
+  const a = spin.from + (spin.to - spin.from) * k, t = controls.target, cp = camera.position;
+  const d = Math.max(0.2, Math.hypot(cp.x - t.x, cp.z - t.z)), dy = cp.y - t.y;
+  t.y = spin.fromY + (spin.toY - spin.fromY) * k;
+  cp.set(t.x - Math.cos(a) * d, t.y + dy, t.z - Math.sin(a) * d);
+  if (spin.t >= 1) spin = null;
+}
+function libTurn(dir) {
+  const t = controls.target, cp = camera.position;
+  libFace(Math.atan2(t.z - cp.z, t.x - cp.x) + dir * libStep * 3);
+}
+// Тест үшін және көмекші: мұқабаның экрандағы орны
+function coverPoint(id) {
+  const m = libCovers.find((c) => c.userData.cover === id && c.visible); if (!m) return null;
+  libFace(m.userData.angle, m.position.y); spinStep(10); controls.update(); camera.updateMatrixWorld();
+  const v = m.getWorldPosition(new THREE.Vector3()).project(camera);
+  return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
+}
 function buildLibrary(info) {
   newRoom(); roomShell('#2F6DB0');
-  const R = 5, wood = soft('#8A5A3B');
-  const total = info.total, done = info.done, reading = info.reading;
-  let k = 0;
-  const angles = [-2.55, -2.05, -1.57, -1.09, -0.59, 0.55, 2.59];
-  angles.forEach((a) => {
-    const sh = new THREE.Group(); sh.position.set(Math.cos(a) * (R - 0.55), 0, Math.sin(a) * (R - 0.55)); sh.lookAt(0, 0, 0); room.add(sh);
-    for (const y of [0.05, 0.5, 0.95, 1.4]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.05, 0.36), wood); b.position.y = y; sh.add(b); }
-    for (const x of [-0.62, 0.62]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.36), wood); b.position.set(x, 0.75, 0); sh.add(b); }
-    for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) {
-      const i = k++; const h = 0.3 + ((i * 7) % 4) * 0.025;
-      // Оқылған кітаптың түбі алтын, оқылып жатқаны — бетбелгімен
-      const st = i < done ? 'done' : i < done + reading ? 'reading' : 'new';
-      const color = st === 'done' ? '#E9A93B' : BOOK_COLORS[i % BOOK_COLORS.length];
-      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.26), soft(color));
-      bk.position.set(-0.54 + col * 0.125, 0.08 + row * 0.45 + h / 2, 0); sh.add(bk);
-      if (st === 'reading') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.02), soft('#C4473A')); m.position.set(bk.position.x, bk.position.y + h / 2 + 0.04, 0.12); sh.add(m); }
-    }
-    sh.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(sh);
+  const items = info.items || [];
+  const cols = Math.ceil(Math.max(items.length, 1) / LIB_ROWS.length);
+  libStep = Math.min(0.7 / LIB_R, (Math.PI * 2 - LIB_GAP * 2) / cols);
+  libSize = Math.min(0.62, libStep * LIB_R - 0.07);
+  const tex = coverAtlas(items);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.1 });
+  const back = new THREE.MeshLambertMaterial({ color: '#8A5A3B' });
+  libCovers = [];
+  items.forEach((it, i) => {
+    const geo = new THREE.PlaneGeometry(libSize, libSize);
+    const u0 = (i % PER_ROW) * CELL / ATLAS, u1 = u0 + CELL / ATLAS;
+    const v1 = 1 - Math.floor(i / PER_ROW) * CELL / ATLAS, v0 = v1 - CELL / ATLAS;
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v1, u1, v1, u0, v0, u1, v0], 2));
+    const m = new THREE.Mesh(geo, mat); m.userData.cover = it.id;
+    // Артындағы ағаш тақтайша: кереге көзіне ілінген сияқты
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(libSize + 0.05, libSize + 0.05), back); b.position.z = -0.012; m.add(b);
+    room.add(m); libCovers.push(m); placeCover(m, i);
   });
-  // Ортадағы жәшік-тұғыр мен үлкен ашық кітап
+  // Әр қатардың астындағы ағаш сөре-белдеу
+  for (const y of LIB_ROWS) {
+    const ledge = new THREE.Mesh(new THREE.TorusGeometry(LIB_R - 0.04, 0.035, 6, 72), soft('#6E4329'));
+    ledge.rotation.x = Math.PI / 2; ledge.position.y = y - libSize / 2 - 0.04; room.add(ledge);
+  }
+  libFrame = new THREE.Mesh(new THREE.PlaneGeometry(libSize + 0.1, libSize + 0.1), new THREE.MeshBasicMaterial({ color: '#E9A93B' }));
+  libFrame.renderOrder = -1; libFrame.visible = false; room.add(libFrame);
+  libSel = null;
+  // Ортадағы тұғыр мен үлкен ашық кітап
   const stand = new THREE.Group(); room.add(stand);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.6, 8), soft('#6E4329')); base.position.y = 0.3; stand.add(base);
-  const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.08, 8), soft('#E9A93B')); trim.position.y = 0.6; stand.add(trim);
-  const bk = new THREE.Group(); bk.position.y = 0.7; bk.rotation.y = 0.0; stand.add(bk);
-  for (const sx of [-1, 1]) { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.66), soft('#FFFDF8')); pg.position.x = sx * 0.25; pg.rotation.z = -sx * 0.1; bk.add(pg); }
-  const cov = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 0.72), soft('#C4473A')); cov.position.y = -0.04; bk.add(cov);
-  stand.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(stand);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 0.5, 8), soft('#6E4329')); base.position.y = 0.25; stand.add(base);
+  const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.06, 8), soft('#E9A93B')); trim.position.y = 0.5; stand.add(trim);
+  const bk = new THREE.Group(); bk.position.y = 0.58; stand.add(bk);
+  for (const sx of [-1, 1]) { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.52), soft('#FFFDF8')); pg.position.x = sx * 0.2; pg.rotation.z = -sx * 0.1; bk.add(pg); }
+  const cov = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.03, 0.58), soft('#C4473A')); cov.position.y = -0.04; bk.add(cov);
   // Текемет
   const rug = new THREE.Mesh(new THREE.CircleGeometry(3.0, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#2F6DB0', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug);
   room.userData = { treats: new THREE.Group() };
 }
+function libItems(items) { // кітаптың жағдайы өзгергенде (оқылды, бетбелгі) мұқабаларды жаңарту
+  if (!inside || !inside.library) return;
+  const mat = libCovers[0] && libCovers[0].material; if (!mat) return;
+  const old = mat.map; mat.map = coverAtlas(items); mat.needsUpdate = true; old.dispose();
+}
 function enterLibrary(info) {
   inside = { library: true };
   savedView = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, minP: controls.minPolarAngle, maxP: controls.maxPolarAngle };
+  controls.enablePan = false;
   buildLibrary(info);
-  fly = null; controls.autoRotate = false;
-  controls.minDistance = 1.5; controls.maxDistance = 6; controls.minPolarAngle = 0.15; controls.maxPolarAngle = 1.45;
-  const ph = innerWidth < innerHeight;
-  controls.target.set(0, ph ? 0.35 : 0.9, -4.2); camera.position.set(0, ph ? 1.25 : 1.45, ph ? 3.4 : 4.1);
+  fly = null; spin = null; controls.autoRotate = false;
+  // Бала үйдің ортасында тұрып, керегені айнала қарайды
+  controls.minDistance = 0.25; controls.maxDistance = 2.2; controls.minPolarAngle = 1.2; controls.maxPolarAngle = 1.85;
+  controls.target.set(0, LIB_EYE, 0); camera.position.set(0, LIB_EYE + 0.03, 0.55);
+  libFace(-Math.PI / 2 + libStep / 2); if (spin) { spin.t = 1; spinStep(0); }
   resize();
 }
 
@@ -761,6 +900,7 @@ function enterLibrary(info) {
 function enterHome(h) {
   inside = h;
   savedView = { pos: camera.position.clone(), target: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, minP: controls.minPolarAngle, maxP: controls.maxPolarAngle };
+  controls.enablePan = false;
   buildRoom(h);
   const lookFor = (nick) => cleanLook((h.looks && h.looks[nick]) || lookFromName(nick));
   seatGuests({ name: h.me ? 'Сен' : short(h.nickname), mine: h.me, look: h.avatar ? cleanLook(h.avatar) : lookFromName(h.nickname) },
@@ -774,7 +914,8 @@ function enterHome(h) {
 function exitHome() {
   inside = null;
   const v = savedView; camera.position.copy(v.pos); controls.target.copy(v.target);
-  Object.assign(controls, { minDistance: v.min, maxDistance: v.max, minPolarAngle: v.minP, maxPolarAngle: v.maxP });
+  Object.assign(controls, { minDistance: v.min, maxDistance: v.max, minPolarAngle: v.minP, maxPolarAngle: v.maxP, enablePan: true });
+  libCovers = []; libSel = null; spin = null;
   resize();
 }
 
@@ -787,6 +928,7 @@ canvas.addEventListener('pointerup', (e) => {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (inside && inside.library) { const c = ray.intersectObjects(libCovers, false).find((x) => x.object.visible); if (c) { libSelect(c.object.userData.cover); hooks.onCover && hooks.onCover(c.object.userData.cover); } return; }
   if (inside) { if (ray.intersectObjects(homeClickables, true).length) hooks.onShelf && hooks.onShelf(); return; }
   const pl = ray.intersectObjects([...Object.values(places).map((p) => p.g), ...lanterns, neighbourGroup], true).find((x) => x.object.userData.place);
   const hy = ray.intersectObjects(yurts, true).find((x) => x.object.userData.yurt);
@@ -809,7 +951,7 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h;
   if (inset > 0 && !inside) camera.setViewOffset(w, h, 0, inset / 2, w, h); else camera.clearViewOffset();
   // Үйдің ішінде тар телефон экранына дастарқан мен балалар сыйсын
-  camera.fov = inside ? (w < h ? 72 : 55) : (w < h ? 55 : 45); camera.updateProjectionMatrix();
+  camera.fov = inside ? (inside.library ? (w < h ? 46 : 44) : (w < h ? 72 : 55)) : (w < h ? 55 : 45); camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
@@ -822,6 +964,7 @@ renderer.setAnimationLoop(() => {
     controls.target.lerpVectors(fly.fromT, fly.toT, k); camera.position.lerpVectors(fly.fromP, fly.toP, k);
     if (fly.t >= 1) fly = null;
   }
+  spinStep(dt);
   controls.update();
   if (inside) {
     const r = Math.hypot(camera.position.x, camera.position.z);
@@ -839,6 +982,8 @@ renderer.setAnimationLoop(() => {
     glow.intensity = festive ? 30 + (reduce ? 0 : Math.sin(t * 3) * 6) : 0;
     eve += ((festive ? 0.75 : 0) - eve) * Math.min(1, dt * (reduce ? 50 : 1));
     scene.background.copy(DAY_SKY).lerp(EVE_SKY, eve); scene.fog.color.copy(scene.background);
+    const camD = camera.position.distanceTo(controls.target);
+    scene.fog.near = Math.max(45, camD + 8); scene.fog.far = Math.max(95, camD + 60);
     hemi.intensity = 1.6 - eve * 0.7; sun.intensity = 1.5 - eve * 0.9;
     if (!rep && replayUntil) { replayUntil = 0; leaves.forEach((l, i) => { l.visible = i < leafCount; }); }
     if (!reduce) {
@@ -901,7 +1046,7 @@ export function start(h) {
   });
 }
 export const view = {
-  setInset, setHonor, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, floatText, party, replay,
+  setInset, setHonor, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, overview, libLayout, libSelect, libTurn, libItems, coverPoint, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
 if (location.hash === '#debug' || new URLSearchParams(location.search).has('debug3d')) window.__aul = { camera, controls, animals, eagle };

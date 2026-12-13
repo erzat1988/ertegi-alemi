@@ -143,7 +143,7 @@ function storyState(s) {
 }
 function coverButton(s) {
   const p = P[s.id], st = storyState(s);
-  const c = el('button', 'cover', null, { on: () => { leaveLibrary(); closeSheet(); openStory(s.id); } });
+  const c = el('button', 'cover', null, { on: () => { closeSheet(); openStory(s.id); } });
   const art = el('div', 'art', null, { 'aria-hidden': 'true' });
   art.append(el('img', null, null, { src: s.cover, alt: '', loading: 'lazy', width: '160', height: '100' }));
   c.append(art, el('b', null, s.title), el('small', null, `${s.age} · ${s.minutes} мин`));
@@ -186,25 +186,90 @@ function libraryList(box, filter, again, limit = 24) {
     box.append(el('button', 'btn-line wide', `Тағы көрсету (${list.length - limit})`, { on: (e) => { e.currentTarget.remove(); grid.remove(); box.querySelectorAll('.covers').forEach((g) => g.remove()); const g2 = el('div', 'covers'); list.forEach((s) => g2.append(coverButton(s))); box.append(g2); } }));
   }
 }
-function openLibrary(filter = 'all', keepFocus) {
+// Ертегі үйі: барлық мұқаба керегеде ілулі тұр. Бала керегені айналдырып қарап, ертегіні басады
+let libOrder = [], libFilter = 'all';
+const STARTED = ['quiz', 'reading', 'rereading'];
+function coverLabel(s, st, p) {
+  if (st === 'quiz') return 'Тест күтіп тұр';
+  if (st === 'reading' || st === 'rereading') return `Оқып жатырсың · ${p.page + 1}/${s.pageCount}`;
+  if (st === 'done') return `Оқылды · ${p.bestPoints} ою`;
+  return `${s.age} · ${s.minutes} мин`;
+}
+function wallItems() {
+  const byId = new Map(STORIES.map((s) => [s.id, s]));
+  return libOrder.map((id) => byId.get(id)).filter(Boolean).map((s) => { const st = storyState(s); return { id: s.id, title: s.title, cover: s.cover, state: st, label: coverLabel(s, st, P[s.id]) }; });
+}
+function wallIds(filter) {
+  return libOrder.filter((id) => {
+    const s = STORIES.find((x) => x.id === id); if (!s) return false;
+    const st = storyState(s);
+    if (filter === 'reading') return STARTED.includes(st);
+    if (filter === 'new') return st === 'new';
+    if (filter === 'done') return Boolean(P[s.id] && P[s.id].completed);
+    if (AGES.includes(filter)) return s.age === filter;
+    return true;
+  });
+}
+function enterLibScene() {
+  // Бастаған ертегілер алдыңғы жақта, қалғаны каталог ретімен
+  libOrder = [...STORIES].sort((a, b) => (STARTED.includes(storyState(b)) ? 1 : 0) - (STARTED.includes(storyState(a)) ? 1 : 0)).map((s) => s.id);
+  if (insideHome) exitHome();
+  view.enterLibrary({ items: wallItems() });
+  view.libLayout(wallIds(libFilter));
+  inLibrary = true;
+}
+function openSearch() {
+  const again = (k, kf) => { closeSheet(); libFilter = k; openSheet('Ертегі іздеу', (box) => libraryList(box, k, again)); if (kf) { const x = $('sheetIn').querySelector('.search'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } } };
+  openSheet('Ертегі іздеу', (box) => libraryList(box, 'all', again));
+  const x = $('sheetIn').querySelector('.search'); if (x && matchMedia('(pointer: fine)').matches) x.focus();
+}
+function openLibrary(filter = libFilter, keepFocus) {
   if (!view) {
     openSheet('Ертегі үйі', (box) => libraryList(box, filter, (k, kf) => { openLibrary(k, kf); }));
     if (keepFocus) { const s = $('sheetIn').querySelector('.search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
     return;
   }
   closeCard();
-  if (!inLibrary) {
-    const vals = Object.values(P);
-    view.enterLibrary({ total: STORIES.length, done: vals.filter((p) => p.completed).length, reading: vals.filter((p) => !p.completed).length });
-  }
-  inLibrary = true;
+  libFilter = filter;
+  if (!inLibrary) enterLibScene(); else view.libItems(wallItems());
+  view.libLayout(wallIds(filter));
   document.body.classList.add('busy');
   $('homeTop').hidden = false; $('homeBottom').hidden = false; $('homeBottom').classList.add('lib');
   $('hTitle').textContent = 'Ертегі үйі';
-  $('hSub').textContent = 'Сөреден ертегі таңда';
+  $('hSub').textContent = `${STORIES.length} ертегі керегеде · сен ${doneCount()} оқыдың`;
+  libPanel();
+}
+function libPanel() {
   const b = $('homeBottomIn'); b.textContent = '';
-  libraryList(b, filter, (k, kf) => openLibrary(k, kf));
-  if (keepFocus) { const s = b.querySelector('.search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
+  const n = wallIds(libFilter).length;
+  b.append(el('p', 'note', n ? 'Керегені саусақпен айналдыр да, ертегінің мұқабасын бас.' : 'Бұл сүзгіде әзірге ертегі жоқ.'));
+  const f = el('div', 'filters', null, { role: 'group', 'aria-label': 'Сүзгі' });
+  [['all', 'Барлығы'], ['reading', 'Оқып жүрмін'], ['new', 'Жаңа'], ['done', 'Оқылған'], ...AGES.map((a) => [a, a])].forEach(([k, t]) => {
+    f.append(el('button', null, t, { 'aria-pressed': String(libFilter === k), on: () => openLibrary(k) }));
+  });
+  b.append(f);
+  const nav = el('div', 'lib-nav');
+  nav.append(el('button', 'btn-line turn', '◀', { 'aria-label': 'Солға бұрылу', on: () => view.libTurn(-1) }));
+  nav.append(el('button', 'btn-line', 'Іздеу', { id: 'libSearch', on: openSearch }));
+  nav.append(el('button', 'btn-line turn', '▶', { 'aria-label': 'Оңға бұрылу', on: () => view.libTurn(1) }));
+  b.append(nav);
+}
+// Мұқаба басылғанда: ертегі туралы қысқаша және «Оқу» батырмасы
+function onCover(id) {
+  const s = STORIES.find((x) => x.id === id); if (!s || !inLibrary) return;
+  const p = P[id], st = storyState(s);
+  const b = $('homeBottomIn'); b.textContent = '';
+  const box = el('div', 'lib-pick');
+  box.append(el('img', null, null, { src: s.cover, alt: '', width: '120', height: '75' }));
+  const t = el('div');
+  t.append(el('b', null, s.title), el('small', null, `${s.age} · ${s.minutes} мин`), el('span', 'state', st === 'new' ? 'Жаңа ертегі' : coverLabel(s, st, p)));
+  box.append(t); b.append(box);
+  const go = st === 'quiz' ? 'Тестке өту' : (st === 'reading' || st === 'rereading') ? 'Оқуды жалғастыру' : st === 'done' ? 'Қайта оқу' : 'Оқуды бастау';
+  const row = el('div', 'lib-nav');
+  row.append(el('button', 'btn-line', '← Басқасы', { on: () => { view.libSelect(null); libPanel(); } }));
+  row.append(el('button', 'btn-main', go, { id: 'libRead', on: () => openStory(id) }));
+  b.append(row);
+  $('libRead').focus({ preventScroll: true });
 }
 function leaveLibrary() {
   if (!inLibrary) return;
@@ -243,12 +308,7 @@ async function openReader(id, page) {
 // Оқу мен тест Ертегі үйінің ішінде өтеді: артында киіз үйдің іші көрініп тұрады
 function libScene() {
   if (!view) return;
-  if (!inLibrary) {
-    if (insideHome) exitHome();
-    const vals = Object.values(P);
-    view.enterLibrary({ total: STORIES.length, done: vals.filter((p) => p.completed).length, reading: vals.filter((p) => !p.completed).length });
-    inLibrary = true;
-  }
+  if (!inLibrary) enterLibScene();
   document.body.classList.add('lib-reading', 'busy');
 }
 // Оқу/тест біткенде: тізімге оралу немесе ауылға шығу
@@ -257,7 +317,7 @@ function libSceneEnd(backToList) {
     if (!$('reader').hidden || !$('quiz').hidden) return; // қайта оқу не тест ашылды
     document.body.classList.remove('lib-reading');
     if (!inLibrary) return;
-    if (backToList) openLibrary(); else { leaveLibrary(); guideDefault(); }
+    if (backToList) openLibrary(libFilter); else { leaveLibrary(); guideDefault(); }
   }, 0);
 }
 function drawPage() {
@@ -942,6 +1002,9 @@ function openNeighboursFlat() {
 function goLibrary() { closeCard(); if (view) view.focusPlace('library'); setTimeout(() => openLibrary(), view && !reduce ? 900 : 0); }
 function goHome() { const h = myHome(); if (view) view.focusHome(h.id); openCard(h); }
 $('dLib').onclick = goLibrary;
+// Тесттер мұқабаның экрандағы орнын осы арқылы табады
+window.__ertegiLib = { point: (id) => (view && inLibrary ? view.coverPoint(id) : null) };
+$('overview').onclick = () => { closeCard(); hideHonorBar(); if (view) view.overview(); };
 $('dHome').onclick = goHome;
 $('dGames').onclick = () => { closeCard(); if (view) view.focusPlace('games'); setTimeout(openGames, view && !reduce ? 900 : 0); };
 $('dHonor').onclick = () => { closeCard(); if (view) { view.focusPlace('honor'); setTimeout(showHonorBar, reduce ? 0 : 900); } else openHonor(); };
@@ -951,6 +1014,11 @@ addEventListener('keydown', (e) => {
   if (!$('reader').hidden && !/input|textarea|select/i.test(document.activeElement.tagName)) {
     if (e.key === 'ArrowRight' && R && R.page < R.s.pages.length - 1) { R.page++; drawPage(); }
     if (e.key === 'ArrowLeft' && R && R.page > 0) { R.page--; drawPage(); }
+  }
+  // Ертегі үйінде компьютерде: көрсеткі пернелер керегені бұрады
+  if (inLibrary && view && $('reader').hidden && $('quiz').hidden && !sheetOpen() && !/input|textarea|select/i.test(document.activeElement.tagName)) {
+    if (e.key === 'ArrowRight') view.libTurn(1);
+    if (e.key === 'ArrowLeft') view.libTurn(-1);
   }
   if (e.key !== 'Escape') return;
   if (sheetOpen()) closeSheet(); else if (current) closeCard();
@@ -1015,7 +1083,7 @@ function hasWebGL() {
         await Promise.race([fig.loadKidModel(), new Promise((r) => setTimeout(r, 6000))]);
         watchFps(fig);
         view = mod.view;
-        await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf, onPlace, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
+        await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf, onPlace, onCover, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
       } catch (e) { console.warn('3D ашылмады', e); view = null; }
     }
     if (!view) {

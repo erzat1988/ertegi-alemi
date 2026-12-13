@@ -412,3 +412,20 @@ body:not(.no3d) .quiz-in { border: 3px solid #8A5A3B; box-shadow: 0 7px 0 #6E432
   background: linear-gradient(90deg, #EFE3C8 0, #FBF6EC 4%, #FBF6EC 96%, #EFE3C8 100%); }
 body:not(.no3d) #homeBottom.lib { border: 3px solid #8A5A3B; box-shadow: 0 7px 0 #6E4329, 0 12px 26px rgba(40,24,12,.3); }
 body:not(.no3d) .reader { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Ауылды сырттан шолу батырмасы */
+.top > .view-row { display: flex; justify-content: flex-end; pointer-events: none; }
+.view-btn { pointer-events: auto; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: rgba(255,255,255,.95); color: var(--ink); font: 900 14px var(--font); box-shadow: 0 3px 10px rgba(30,37,71,.15); cursor: pointer; }
+.view-btn svg { width: 20px; height: 20px; }
+body.no3d .view-row, body.quizing .view-row { display: none; }
+
+/* Ертегі үйі: мұқабалар керегеде, төменде тек сүзгі мен бұрылу */
+.home-bottom.lib .lib-nav { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+.home-bottom.lib .lib-nav:has(.btn-main) { grid-template-columns: auto 1fr; }
+.home-bottom.lib .lib-nav button { min-height: 48px; }
+.home-bottom.lib .lib-nav .turn { font-size: 18px; padding: 0; }
+.lib-pick { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: center; }
+.lib-pick img { width: 120px; height: 75px; object-fit: cover; border-radius: 12px; border: 3px solid #8A5A3B; background: #CFE3EA; }
+.lib-pick b { display: block; font-size: 18px; line-height: 1.2; }
+.lib-pick small { display: block; color: var(--soft); font-weight: 700; margin-top: 2px; }
+.lib-pick .state { display: inline-block; margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--red); }

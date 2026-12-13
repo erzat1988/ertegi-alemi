@@ -15,15 +15,17 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); };
   await p.waitForURL(/aul\.html/); await p.waitForSelector('#loading', { state: 'hidden', timeout: 30000 });
 
   // Ертегі үйі: 100 ертегі, алдымен 24, сосын бәрі
-  await p.click('#dLib'); await p.waitForSelector('#homeBottom.lib:not([hidden]) .cover, #sheet:not([hidden]) .cover');
-  const root = (await p.$('#homeBottom.lib:not([hidden])')) ? '#homeBottomIn' : '#sheetIn';
+  await p.click('#dLib'); await p.waitForSelector('#libSearch, #sheet:not([hidden]) .cover', { timeout: 30000 });
+  if (await p.$('#libSearch')) await p.click('#libSearch');
+  await p.waitForSelector('#sheet:not([hidden]) .cover');
+  const root = '#sheetIn';
   assert((await p.textContent(`${root} .note`)).includes('100 ертегі'), 'total 100');
   assert((await p.locator(`${root} .cover`).count()) === 24, 'first 24');
   await p.click(`${root} button:has-text("Тағы көрсету")`);
   assert((await p.locator(`${root} .cover`).count()) === 100, 'all 100 after "more"');
   assert(await p.evaluate(() => document.documentElement.scrollWidth) <= 360, 'library fits 360');
   console.log('✔ 100 published, 24 → 100 in the story house');
-  await p.click('#hExit').catch(() => p.click('#sheetIn .close'));
+  await p.click('#sheetIn .close'); await p.click('#hExit').catch(() => {});
 
   // Жаңа ертегі: оқу → тест → дауыс → мәтін → ЖИ бағасы (бірінші сұрау қате → қайта жіберу)
   await p.goto(B + `/aul.html?t=${Date.now()}#read/dombyra`); await p.waitForSelector('#reader:not([hidden]) #rText', { timeout: 30000 });
