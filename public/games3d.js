@@ -175,7 +175,7 @@ export const GAMES3D = {
       busy = false;
       if (!left() || (!shots.me && !shots.opp)) {
         const res = won.me > won.opp ? `Жеңдің! Сен ${won.me} асық ұттың, Қарлығаш ${won.opp}.` : won.me === won.opp ? `Тең түстіңдер: ${won.me} : ${won.opp}.` : `Бұл жолы Қарлығаш озды: ${won.opp} : ${won.me}. Тағы көр!`;
-        T.later(() => { T.stop(); T.finish(f, game, res); }, 1400); return;
+        T.later(() => { T.stop(); T.finish(f, game, res, won.me); }, 1400); return;
       }
       T.later(() => {
         if (!(side === 'алшы' && shots[turn])) turn = turn === 'me' ? (shots.opp ? 'opp' : 'me') : (shots.me ? 'me' : 'opp');
@@ -258,14 +258,14 @@ export const GAMES3D = {
       f.status(msg || `${round + 1}-айналым: ${need() === 1 ? 'бір тас' : `${need()} тасты бірден`} ал.`);
     };
     const startRound = () => {
-      if (round >= PLAN.length) { T.stop(); T.finish(f, game, lives === 3 ? 'Керемет! Бес тастың төрт айналымын бір қатесіз өттің!' : `Жарайсың! Төрт айналымды да өттің (${3 - lives} қатемен).`); return; }
+      if (round >= PLAN.length) { T.stop(); T.finish(f, game, lives === 3 ? 'Керемет! Бес тастың төрт айналымын бір қатесіз өттің!' : `Жарайсың! Төрт айналымды да өттің (${3 - lives} қатемен).`, 4); return; }
       tossI = 0; layout(); ready();
     };
     const fail = (why) => {
       phase = 'wait'; main.disabled = true; zone.visible = false; lives--;
       // жиналған тастар жерге қайта шашылады: осы лақтыруды қайталайсың
       held.forEach((g, i) => { g.position.set(-0.2 + i * 0.22, 0.065, 0.05); ground.unshift(g); }); held = []; reach = null;
-      if (lives <= 0) { T.later(() => { T.stop(); T.finish(f, game, round ? `Ойын бітті: ${round} айналымды өттің, ${round + 1}-айналымда тоқтадың. Тағы көр!` : 'Ойын бітті: 1-айналымда тоқтадың. Асықпа: тас жасыл белдеуге түскенде ұста. Тағы көр!'); }, 1200 / SP()); f.status(why); return; }
+      if (lives <= 0) { T.later(() => { T.stop(); T.finish(f, game, round ? `Ойын бітті: ${round} айналымды өттің, ${round + 1}-айналымда тоқтадың. Тағы көр!` : 'Ойын бітті: 1-айналымда тоқтадың. Асықпа: тас жасыл белдеуге түскенде ұста. Тағы көр!', round); }, 1200 / SP()); f.status(why); return; }
       f.status(`${why} Осы лақтыруды қайтала.`); T.later(() => ready(`${why} Қайта лақтыр.`), 1400 / SP());
     };
     const caught = () => {
@@ -330,7 +330,7 @@ export const GAMES3D = {
     const opts = T.el('div', 'g-opts'); f.acts.append(opts);
     let round = 1, score = 0, holder = 0, path = [], pi = 0, tt = 0, phase = 'walk', twitch = -1, twT = 0;
     const play = () => {
-      if (round > 5) { T.stop(); T.finish(f, game, `Ойын бітті: 5 айналымның ${score}-інде таптың!`); return; }
+      if (round > 5) { T.stop(); T.finish(f, game, `Ойын бітті: 5 айналымның ${score}-інде таптың!`, score); return; }
       holder = T.rnd(4); opts.textContent = '';
       // Жүргізушінің жолы: екі рет бәрінің алдынан өтеді, сақинаны бірінші айналымда салады
       path = []; for (let i = 0; i < 4; i++) path.push(i); for (let i = 3; i >= 0; i--) path.push(i);
@@ -463,7 +463,7 @@ export const GAMES3D = {
     function endGame() {
       T.stop();
       const a = store[0], b = store[1];
-      T.finish(f, game, a > b ? `Жеңдің! Сенің қазаның: ${a}, Қарлығашта: ${b}.` : a === b ? `Тең түстіңдер: ${a} : ${b}.` : `Бұл жолы Қарлығаш жеңді: ${b} : ${a}. Тағы ойнайық!`);
+      T.finish(f, game, a > b ? `Жеңдің! Сенің қазаның: ${a}, Қарлығашта: ${b}.` : a === b ? `Тең түстіңдер: ${a} : ${b}.` : `Бұл жолы Қарлығаш жеңді: ${b} : ${a}. Тағы ойнайық!`, a);
     }
     function after(side) {
       if (over()) { endGame(); return; }
@@ -532,7 +532,7 @@ export const GAMES3D = {
         const ok = o === r.right; if (ok) solved++; bt.classList.add(ok ? 'ok' : 'no');
         if (!ok) [...opts.children].find((x) => x.textContent === r.right).classList.add('ok');
         f.status(ok ? 'Дұрыс! Достарың қол соқты.' : `Жауабы: ${r.right}.`);
-        i++; T.later(() => { q.textContent = ''; opts.textContent = ''; if (i >= deck.length) { T.stop(); T.finish(f, game, `Ойын бітті: 5 жұмбақтың ${solved}-ін шештің.`); return; } th *= 0.4; om *= 0.4; phase = 'swing'; pump.disabled = false; f.status('Тағы тербел!'); }, 1500 / SP());
+        i++; T.later(() => { q.textContent = ''; opts.textContent = ''; if (i >= deck.length) { T.stop(); T.finish(f, game, `Ойын бітті: 5 жұмбақтың ${solved}-ін шештің.`, solved); return; } th *= 0.4; om *= 0.4; phase = 'swing'; pump.disabled = false; f.status('Тағы тербел!'); }, 1500 / SP());
       }; opts.append(bt); });
     };
     pump.onclick = () => {
@@ -585,7 +585,7 @@ export const GAMES3D = {
       barIn.style.width = `${Math.max(0, 1 - t / DUR) * 100}%`;
       if (x >= 1.2 || x <= -1.2 || t >= DUR) {
         done = true; st.render();
-        T.stop(); T.finish(f, game, x >= 1.2 ? 'Жеңдің! Белгі сенің сызығыңнан өтті!' : x <= -1.2 ? 'Қарлығаштың тобы тартып алды. Тағы көр!' : x > 0 ? 'Уақыт бітті: сенің тобың сәл озып тұр. Жеңдің!' : 'Уақыт бітті: Қарлығаш сәл озып кетті.');
+        T.stop(); T.finish(f, game, x >= 1.2 ? 'Жеңдің! Белгі сенің сызығыңнан өтті!' : x <= -1.2 ? 'Қарлығаштың тобы тартып алды. Тағы көр!' : x > 0 ? 'Уақыт бітті: сенің тобың сәл озып тұр. Жеңдің!' : 'Уақыт бітті: Қарлығаш сәл озып кетті.', x >= 1.2 ? 3 : x <= -1.2 ? 0 : x > 0 ? 2 : 1);
         return false;
       }
       st.render();
@@ -627,7 +627,7 @@ export const GAMES3D = {
     };
     const nextPass = () => {
       pass++; showHud();
-      if (pass >= 5) { T.stop(); T.finish(f, game, hits ? `Ойын бітті: ${hits} жамбыны түсірдің!` : 'Ойын бітті. Бұрышты өзгертіп, ертерек атып көр!'); return; }
+      if (pass >= 5) { T.stop(); T.finish(f, game, hits ? `Ойын бітті: ${hits} жамбыны түсірдің!` : 'Ойын бітті. Бұрышты өзгертіп, ертерек атып көр!', hits); return; }
       x = -11; shotThis = false; shoot.disabled = false; fallen = false; zh.position.set(0, -1.05, 0); zh.rotation.set(0, 0, 0); thread.visible = true;
     };
     showHud(); f.status('Ат шаба жөнелді! Жамбыға жақындағанда ат.');
@@ -700,7 +700,7 @@ export const GAMES3D = {
       if (!done && meH.fin) {
         done = true; whip.disabled = true;
         const place = meH.fin;
-        T.later(() => { T.stop(); T.finish(f, game, place === 1 ? 'Бәйгеден бірінші келдің! Жүйрік атың бар екен!' : `${place}-орын. Көбірек оқысаң, атың жүйрік болады!`); }, 1200 / SP());
+        T.later(() => { T.stop(); T.finish(f, game, place === 1 ? 'Бәйгеден бірінші келдің! Жүйрік атың бар екен!' : `${place}-орын. Көбірек оқысаң, атың жүйрік болады!`, 6 - place); }, 1200 / SP());
       }
       st.render();
     });
@@ -739,7 +739,7 @@ export const GAMES3D = {
         else if (d < -0.6) { c.passed = true; f.status('Өтіп кетті. Келесісін ал!'); }
         if (c.got || c.passed) seen++;
       }
-      if (seen >= 8) { T.stop(); T.finish(f, game, got >= 6 ? `Шебер шабандоз! 8 теңгенің ${got}-ін ілдің.` : `Ойын бітті: 8 теңгенің ${got}-ін ілдің.`); return false; }
+      if (seen >= 8) { T.stop(); T.finish(f, game, got >= 6 ? `Шебер шабандоз! 8 теңгенің ${got}-ін ілдің.` : `Ойын бітті: 8 теңгенің ${got}-ін ілдің.`, got); return false; }
       st.render();
     });
   },
@@ -764,7 +764,7 @@ export const GAMES3D = {
     const who = T.el('p', 'g-who'), q = T.el('p', 'g-q'), opts = T.el('div', 'g-opts'); f.stage.append(who, q, opts);
     let round = 0, me1 = 0, op1 = 0, cheer = 0, talk = null, t = 0;
     const turn = () => {
-      if (round >= 4) { T.stop(); T.finish(f, game, me1 > op1 ? `Айтыста жеңдің! ${me1} : ${op1}` : me1 === op1 ? `Тең түстіңдер: ${me1} : ${op1}. Керемет айтыс!` : `Бұл жолы Қарлығаш жеңді: ${op1} : ${me1}. Тағы айтысайық!`); return; }
+      if (round >= 4) { T.stop(); T.finish(f, game, me1 > op1 ? `Айтыста жеңдің! ${me1} : ${op1}` : me1 === op1 ? `Тең түстіңдер: ${me1} : ${op1}. Керемет айтыс!` : `Бұл жолы Қарлығаш жеңді: ${op1} : ${me1}. Тағы айтысайық!`, me1); return; }
       const r = deck[round * 2]; who.textContent = 'Сенің кезегің'; q.textContent = r.q; opts.textContent = ''; talk = op;
       r.opts.forEach((o) => { const b = T.el('button', 'g-opt', o); b.onclick = () => {
         opts.querySelectorAll('button').forEach((x) => { x.disabled = true; }); const ok = o === r.right; if (ok) { me1++; cheer = 1.2; }
@@ -834,7 +834,7 @@ export const GAMES3D = {
       phase = 'pause'; run++; if (ok) scored++; tug.disabled = true; meter.hidden = true; fight = null;
       f.status(ok ? 'Серкені қазанға салдың! Жарайсың!' : why);
       if (!ok) serke.visible = false;
-      T.later(() => { if (run >= 3) { unbind(); T.stop(); T.finish(f, game, scored === 3 ? 'Керемет! Үш шабыста да серкені қазанға салдың!' : `Ойын бітті: 3 шабыстың ${scored}-інде серкені қазанға салдың!`); } else start(); }, 1600 / SP());
+      T.later(() => { if (run >= 3) { unbind(); T.stop(); T.finish(f, game, scored === 3 ? 'Керемет! Үш шабыста да серкені қазанға салдың!' : `Ойын бітті: 3 шабыстың ${scored}-інде серкені қазанға салдың!`, scored); } else start(); }, 1600 / SP());
     };
     start();
     if (window.__g3d) window.__g3d.kokpar = () => ({ phase, x, z, run, scored, foes: fs.filter((q) => !q.out).map((q) => ({ x: q.x, z: q.z, tz: q.warn > 0 ? q.next : q.tz })) });

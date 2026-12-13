@@ -648,11 +648,15 @@ function openCard(h) {
     const two = el('div', 'two');
     two.append(el('button', 'btn-main alt', 'Үйге кіру', { on: () => enterHome(h.id) }), el('button', 'btn-line', 'Ойындарым', { on: openGames }));
     box.append(two);
+    const unread = (V.chats || []).reduce((n, c) => n + (c.unread || 0), 0);
+    box.append(el('button', 'btn-line', unread ? `Хаттарым · ${unread} жаңа` : 'Хаттарым', { id: 'chatsBtn', on: openChats }));
     box.append(el('button', 'btn-line', 'Бейнемді өзгерту', { id: 'lookBtn', on: openLook }));
     box.append(el('p', 'note', 'Ою = ұпай: тесттің әр дұрыс жауабы 15, ауызша жауап 40-қа дейін, ертегіні аяқтау 15. Бір ертегіден ең көбі 100 ою.'));
   } else {
     const iCan = V.me.parts.includes('tuyrlyq'), theyHave = h.parts.includes('tuyrlyq');
-    box.append(el('button', 'btn-line', 'Жылы сөз айту', { on: () => openPhrases(h) }));
+    const two = el('div', 'two');
+    two.append(el('button', 'btn-line', 'Сөйлесу', { id: 'chatBtn', on: () => openChat(h.id, h.nickname) }), el('button', 'btn-main', 'Ойынға шақыру', { id: 'duelBtn', on: () => openDuelPick(h) }));
+    box.append(two);
     if (theyHave && iCan) box.append(el('button', 'btn-main alt', 'Қонаққа бару', { on: () => enterHome(h.id) }));
     box.append(el('p', 'note', theyHave && !iCan ? 'Қонаққа бару үшін өз үйіңе туырлық орнат.' : 'Балалар тек дайын сөздермен сөйлеседі: еркін чат жоқ.'));
     const bl = el('button', 'link-danger', 'Бұғаттау', { on: async (e) => {
@@ -692,19 +696,56 @@ async function build(p, btn) {
   } catch (e) { toast(e.message); btn.disabled = false; }
 }
 
-// ------------------------------------------------------------ Жылы сөздер
-function openPhrases(h) {
-  openSheet(`${short(h.nickname)}: не айтасың?`, (box) => {
+// ------------------------------------------------------------ Әңгіме: дайын сөздермен екі жақты
+let chatTimer = 0;
+function openChats() {
+  closeCard();
+  openSheet('Хаттарым', (box) => {
+    const list = V.chats || [];
+    box.append(el('p', 'note', list.length ? 'Досыңның атын бас: әңгімең ашылады.' : 'Әзірге хат жоқ. Ауылдағы бір үйді басып, «Сөйлесу» батырмасымен жаз!'));
+    const ul = el('div', 'chat-list');
+    for (const c of list) {
+      const b = el('button', 'chat-row' + (c.unread ? ' unread' : ''), null, { on: () => openChat(c.id, c.nickname) });
+      b.append(el('b', null, c.nickname), el('span', null, c.last));
+      if (c.unread) b.append(el('i', 'badge', String(c.unread)));
+      ul.append(b);
+    }
+    box.append(ul);
+  });
+}
+function openChat(id, nickname) {
+  closeCard();
+  clearInterval(chatTimer);
+  openSheet(short(nickname), (box) => {
+    const log = el('div', 'chat-log', null, { 'aria-live': 'polite', id: 'chatLog' });
+    log.append(el('p', 'note', 'Жүктеліп жатыр…'));
+    box.append(log);
+    const draw = (msgs) => {
+      const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+      log.textContent = '';
+      if (!msgs.length) log.append(el('p', 'note', 'Әлі ештеңе жазылмаған. Төменнен бір сөз таңда!'));
+      for (const m of msgs) log.append(el('p', 'msg' + (m.mine ? ' mine' : ''), m.text));
+      if (atEnd || !draw.done) log.scrollTop = log.scrollHeight;
+      draw.done = true;
+    };
+    let lastCount = -1;
+    const load = async () => {
+      try { const r = await api(`/api/village/chat/${id}`); if (r.messages.length !== lastCount) { lastCount = r.messages.length; draw(r.messages); } }
+      catch (e) { log.textContent = ''; log.append(el('p', 'q-note err', e.message)); }
+    };
+    load();
+    // Досың жауап берсе, бірнеше секундта көрінеді
+    chatTimer = setInterval(() => { if ($('sheet').hidden || !document.getElementById('chatLog')) { clearInterval(chatTimer); return; } load(); }, 6000);
     const mine = STORIES.filter((s) => P[s.id] && P[s.id].completed);
     const pool = mine.length ? mine : STORIES.slice(0, 20);
     let storyId = pool[0] && pool[0].id;
+    const pad = el('div', 'phr-pad');
     for (const [gname, ids] of V.phraseGroups) {
       const grp = el('div', 'phr-group'); grp.append(el('h3', null, gname));
       const r = el('div', 'reacts');
-      const story = ids.some((i) => V.phrases[i].includes('{t}'));
-      if (story) {
+      if (ids.some((i) => V.phrases[i].includes('{t}'))) {
         const sel = el('select', 'pick-story', null, { 'aria-label': 'Қай ертегі туралы?' });
-        pool.forEach((s) => { const o = el('option', null, s.title, { value: s.id }); sel.append(o); });
+        pool.forEach((s) => sel.append(el('option', null, s.title, { value: s.id })));
         sel.onchange = () => { storyId = sel.value; redraw(); };
         grp.append(sel);
       }
@@ -712,20 +753,97 @@ function openPhrases(h) {
         r.textContent = '';
         for (const i of ids) {
           const title = (STORIES.find((s) => s.id === storyId) || {}).title || '';
-          const text = V.phrases[i].replace('{t}', title);
-          r.append(el('button', null, text, { on: async (e) => {
+          r.append(el('button', null, V.phrases[i].replace('{t}', title), { on: async (e) => {
             const btn = e.currentTarget; btn.disabled = true;
             try {
-              const res = await api('/api/village/react', { json: { to: h.id, phrase: i, story: V.phrases[i].includes('{t}') ? storyId : undefined } });
-              closeSheet(); toast(`Жіберілді: «${res.text}»`); if (view) view.floatText(h.id, res.text);
-            } catch (err) { toast(err.message); btn.disabled = false; }
+              const res = await api('/api/village/react', { json: { to: id, phrase: i, story: V.phrases[i].includes('{t}') ? storyId : undefined } });
+              if (view) view.floatText(id, res.text);
+              await load();
+            } catch (err) { toast(err.message); }
+            btn.disabled = false;
           } }));
         }
       };
-      redraw(); grp.append(r); box.append(grp);
+      redraw(); grp.append(r); pad.append(grp);
     }
-    box.append(el('p', 'note', 'Еркін чат жоқ: бөтен адам балаға жаза алмайды. Ұнамаған баланы бұғаттауға болады.'));
+    box.append(pad);
+    box.append(el('p', 'note', 'Еркін чат жоқ: тек дайын сөздер. Ұнамаған баланы оның карточкасынан бұғаттауға болады.'));
   });
+}
+
+// ------------------------------------------------------------ Досымен ойын
+// Тек екеуінде де ашық ойындар: шақырған бала алдымен ойнайды, досы кейін ойнап, ұпайлар салыстырылады
+const theirOpen = (g, parts) => g.id === 'asyq' || parts.includes((V.parts.find((p) => p.game === g.id) || {}).id);
+function gameCtx(duel) { return { api, el, reduce, look: V.me.avatar, nick: V.me.nickname, use3d: Boolean(view), onLeft: (n) => { V.me.playsLeft = n; }, duel }; }
+function openDuelPick(h) {
+  closeCard();
+  openSheet(`${short(h.nickname)}: қай ойынды ойнайсыңдар?`, (box) => {
+    const common = V.games.filter((g) => gameOpen(g) && theirOpen(g, h.parts || []));
+    box.append(el('p', 'note', 'Алдымен сен ойнайсың, сосын досың сол ойынды ойнайды. Кімнің ұпайы көп, сол жеңеді. Тізімде екеуіңде де ашық ойындар ғана тұр.'));
+    if (!(V.me.playsLeft > 0)) box.append(el('p', 'q-note err', 'Бүгінгі ойын уақыты бітті. Ертең шақыр!'));
+    const tiles = el('div', 'tiles');
+    for (const g of common) {
+      const t = el('button', 'tile ready', null, { on: async () => {
+        if (!(V.me.playsLeft > 0)) { toast('Бүгінгі ойын уақыты бітті. Ертегі оқы, ертең тағы ойнайсың!'); return; }
+        t.disabled = true;
+        try {
+          const r = await api('/api/village/duel', { json: { to: h.id, game: g.id } });
+          closeSheet();
+          playGame(g, gameCtx({
+            label: `${short(h.nickname)} екеуің жарысасыңдар: алдымен сен ойна!`,
+            onScore: async (score) => { await api(`/api/village/duel/${r.id}/score`, { json: { score } }); refreshDuels(); return `Ұпайың: ${score}. ${short(h.nickname)} ойнағанда нәтиже «Ойын алаңында» шығады!`; }
+          }));
+        } catch (e) { toast(e.message); t.disabled = false; }
+      } });
+      t.append(el('b', null, g.name), el('small', null, g.about));
+      tiles.append(t);
+    }
+    const locked = V.games.filter((g) => gameOpen(g) && !theirOpen(g, h.parts || []));
+    box.append(tiles);
+    if (locked.length) box.append(el('p', 'note', `Досыңа әлі ашылмаған: ${locked.map((g) => g.name).join(', ')}.`));
+  });
+}
+function playDuelTurn(d) {
+  const g = game(d.game);
+  if (!g || !gameOpen(g)) { toast('Бұл ойын саған әлі ашылмаған.'); return; }
+  if (!(V.me.playsLeft > 0)) { toast('Бүгінгі ойын уақыты бітті. Ертең ойнайсың!'); return; }
+  closeSheet();
+  playGame(g, gameCtx({
+    label: `${short(d.with)} ${d.their} ұпай жинады. Озып көр!`,
+    onScore: async (score) => {
+      const r = await api(`/api/village/duel/${d.id}/score`, { json: { score } }); refreshDuels();
+      const x = r.duel;
+      return x.result === 'win' ? `Жеңдің! Сен ${x.my} : ${x.their} ${short(d.with)}.` : x.result === 'tie' ? `Тең түстіңдер: ${x.my} : ${x.their}.` : `Бұл жолы ${short(d.with)} озды: ${x.their} : ${x.my}. Қайта шақырып көр!`;
+    }
+  }));
+}
+async function refreshDuels() {
+  try { const v = await api('/api/village'); V.duels = v.duels; V.chats = v.chats; drawBadges(); } catch { /* келесі жолы */ }
+}
+// Ойын алаңы мен «Менің үйім» батырмасындағы белгі: кезегің келген ойын, жаңа хат
+function drawBadges() {
+  const turns = (V.duels || []).filter((d) => d.role === 'turn').length;
+  const unread = (V.chats || []).reduce((n, c) => n + (c.unread || 0), 0);
+  $('dGames').classList.toggle('dot', turns > 0);
+  $('dHome').classList.toggle('dot', unread > 0);
+}
+function duelSection(box) {
+  const list = V.duels || [];
+  const sec = el('div', 'duels');
+  sec.append(el('h3', null, 'Достармен ойын'));
+  const turns = list.filter((d) => d.role === 'turn'), waiting = list.filter((d) => d.role === 'waiting'), done = list.filter((d) => d.result).slice(0, 5);
+  for (const d of turns) {
+    const row = el('div', 'duel turn');
+    row.append(el('p', null, `${short(d.with)} сені «${d.gameName}» ойынына шақырды. Оның ұпайы: ${d.their}.`));
+    const two = el('div', 'two');
+    two.append(el('button', 'btn-line', 'Бас тарту', { on: async (e) => { e.currentTarget.disabled = true; try { await api(`/api/village/duel/${d.id}/decline`, { json: {} }); await refreshDuels(); closeSheet(); openGames(); } catch (err) { toast(err.message); } } }),
+      el('button', 'btn-main', 'Ойнау', { on: () => playDuelTurn(d) }));
+    row.append(two); sec.append(row);
+  }
+  for (const d of waiting) sec.append(el('p', 'duel wait', `${short(d.with)} «${d.gameName}» ойнауын күтіп тұрсың (сенің ұпайың: ${d.my}).`));
+  for (const d of done) sec.append(el('p', 'duel ' + d.result, `«${d.gameName}» · сен ${d.my} : ${d.their} ${short(d.with)} · ${d.result === 'win' ? 'Жеңдің!' : d.result === 'tie' ? 'Тең' : 'Ол озды'}`));
+  if (!turns.length && !waiting.length && !done.length) sec.append(el('p', 'note', 'Ауылдағы бір үйді басып, «Ойынға шақыру» батырмасымен досыңмен жарыс!'));
+  box.append(sec);
 }
 
 // ------------------------------------------------------------ Шақыру
@@ -786,12 +904,13 @@ function openGames() {
           if (!ok) { toast(`${p.name} орнатсаң, «${g.name}» ашылады.`); return; }
           if (!(V.me.playsLeft > 0)) { toast('Бүгінгі ойын уақыты бітті. Ертегі оқы, ертең тағы ойнайсың!'); return; }
           closeSheet();
-          playGame(g, { api, el, reduce, look: V.me.avatar, nick: V.me.nickname, use3d: Boolean(view), onLeft: (n) => { V.me.playsLeft = n; } });
+          playGame(g, gameCtx(null));
         }
       });
       t.append(el('b', null, g.name), el('small', null, ok ? g.about : `${p.name} орнатсаң ашылады`));
       tiles.append(t);
     }
+    duelSection(box);
     box.append(tiles);
   });
 }
@@ -888,7 +1007,7 @@ async function enterHome(id) {
   } else {
     b.append(el('p', null, 'Сен қонақсың! Үй иесіне жылы сөз қалдыр.'));
     const two = el('div', 'two');
-    two.append(el('button', 'btn-line', 'Кітап сөресі', { on: () => showBooks(h) }), el('button', 'btn-main', 'Жылы сөз айту', { on: () => openPhrases(h) }));
+    two.append(el('button', 'btn-line', 'Кітап сөресі', { on: () => showBooks(h) }), el('button', 'btn-main', 'Сөйлесу', { on: () => openChat(h.id, h.nickname) }));
     b.append(two);
   }
   view.enterHome({ ...h, myLook: V.me.avatar, guests: h.me ? h.guests : ['Сен', ...h.guests.filter((g) => g !== V.me.nickname)] });
@@ -942,7 +1061,7 @@ function showBooks(h) {
     const ul = el('ul', 'list');
     h.books.forEach((bk) => { const li = el('li'); li.append(el('b', null, bk.title), el('span', null, `${bk.points} ою`)); ul.append(li); });
     box.append(ul);
-    if (!h.me) box.append(el('button', 'btn-main', 'Жылы сөз айту', { on: () => openPhrases(h) }));
+    if (!h.me) box.append(el('button', 'btn-main', 'Сөйлесу', { on: () => openChat(h.id, h.nickname) }));
   });
 }
 function openChest() {
@@ -1003,7 +1122,7 @@ function goLibrary() { closeCard(); if (view) view.focusPlace('library'); setTim
 function goHome() { const h = myHome(); if (view) view.focusHome(h.id); openCard(h); }
 $('dLib').onclick = goLibrary;
 // Тесттер мұқабаның экрандағы орнын осы арқылы табады
-window.__ertegiLib = { point: (id) => (view && inLibrary ? view.coverPoint(id) : null) };
+window.__ertegiLib = { point: (id) => (view && inLibrary ? view.coverPoint(id) : null), card: (id) => { const h = V.homes.find((x) => x.id === id); if (h) openCard(h); return Boolean(h); } };
 $('overview').onclick = () => { closeCard(); hideHonorBar(); if (view) view.overview(); };
 $('dHome').onclick = goHome;
 $('dGames').onclick = () => { closeCard(); if (view) view.focusPlace('games'); setTimeout(openGames, view && !reduce ? 900 : 0); };
@@ -1113,6 +1232,11 @@ function hasWebGL() {
       if (V.invites.length) askInvites(V.invites);
     }
     for (const n of V.notes) if (n.text) toast(`${short(n.from)}: «${n.text}»`, 3200);
+    drawBadges();
+    const turn = (V.duels || []).find((d) => d.role === 'turn');
+    const unreadChat = (V.chats || []).find((c) => c.unread);
+    if (!Q && turn) guide(`${short(turn.with)} сені «${turn.gameName}» ойынына шақырды! «Ойындар» батырмасын бас.`, true);
+    else if (!Q && unreadChat) guide(`${short(unreadChat.nickname)} саған жазды! «Менің үйім» → «Хаттарым».`, true);
     // Сілтемемен келсе: /aul.html#read/<id>. Сілтеме бір рет орындалады (қайта жүктегенде тест басынан басталмасын).
     const m = location.hash.match(/^#(read|lib)(?:\/(.+))?$/);
     if (m) history.replaceState(null, '', location.pathname + location.search);

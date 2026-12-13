@@ -320,6 +320,10 @@ app.get('/api/village/homes/:id', (req, res) => {
 });
 app.post('/api/village/invite', (req, res) => vres(res, village.invite(req.user.id, req.body && req.body.to)));
 app.post('/api/village/invites/:id', (req, res) => vres(res, village.answerInvite(req.user.id, req.params.id, Boolean(req.body && req.body.accept))));
+app.get('/api/village/chat/:id', (req, res) => { const r = village.chat(req.user.id, req.params.id); r.error ? res.status(404).json(r) : res.json(r); });
+app.post('/api/village/duel', (req, res) => vres(res, village.duelCreate(req.user.id, req.body && req.body.to, req.body && typeof req.body.game === 'string' ? req.body.game : null)));
+app.post('/api/village/duel/:id/score', (req, res) => vres(res, village.duelScore(req.user.id, req.params.id, req.body && req.body.score)));
+app.post('/api/village/duel/:id/decline', (req, res) => vres(res, village.duelDecline(req.user.id, req.params.id)));
 app.post('/api/village/react', (req, res) => vres(res, village.react(req.user.id, req.body && req.body.to, req.body && req.body.phrase, req.body && req.body.story)));
 app.post('/api/village/play', (req, res) => vres(res, village.startPlay(req.user.id, req.body && req.body.game)));
 app.get('/api/village/baige', (req, res) => res.json(village.baige(req.user.id)));

@@ -134,12 +134,13 @@ async function readStory(call, sid) {
   await b.page.click('#homeBottomIn button:has-text("Кітап сөресі")');
   await b.page.waitForSelector('#sheetIn .list li');
   assert((await b.page.locator('#sheetIn .list li').count()) === 8, 'A shelf lists 8 stories');
-  await b.page.click('#sheetIn button:has-text("Жылы сөз айту")');
+  await b.page.click('#sheetIn button:has-text("Сөйлесу")');
   await b.page.waitForSelector('#sheetIn .phr-group');
   assert((await b.page.locator('#sheetIn .phr-group').count()) === 5, 'five phrase groups');
+  await b.page.waitForSelector('#chatLog .msg', { timeout: 15000 }); // A-ның бұрынғы сөзі әңгімеде тұр
   await b.page.click('#sheetIn .reacts button >> nth=0');
-  // хабарлар кезекпен шығады: алдымен A-ның сөзі, сосын «Жіберілді»
-  await b.page.waitForFunction(() => document.getElementById('toast').textContent.includes('Жіберілді'), null, { timeout: 15000 });
+  await b.page.waitForSelector('#chatLog .msg.mine', { timeout: 15000 });
+  await b.page.click('#sheetIn .close');
   await b.page.click('#hExit');
   await b.page.click('#dHome'); await b.page.waitForSelector('#card.open');
   const before = await b.page.textContent('#ornNum');

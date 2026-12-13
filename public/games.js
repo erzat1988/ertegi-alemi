@@ -1,7 +1,7 @@
 // Ертегі ауылының ұлттық ойындары. Әр ойын ауылдың үстіндегі терезеде ашылады.
 // Ойын бастарда сервер күнделікті шекті тексереді (/api/village/play). Ойыннан ою берілмейді: ою тек оқудан жиналады.
 
-let api, el, reduce, onLeft, look, nick, use3d, g3d = null, raf = 0, timers = [], gen = 0;
+let api, el, reduce, onLeft, look, nick, use3d, g3d = null, raf = 0, timers = [], gen = 0, duel = null;
 const $ = (id) => document.getElementById(id);
 const rnd = (n) => Math.floor(Math.random() * n);
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -51,7 +51,9 @@ const riddleDeck = () => shuffle(RIDDLES).map(([q, a, b, c]) => ({ q, right: a, 
 // ------------------------------------------------------------ Ортақ терезе
 function frame(game, rules) {
   const box = $('gameIn'); box.textContent = '';
-  box.append(el('h2', null, game.name, { id: 'gTitle' }), el('p', 'note', rules));
+  box.append(el('h2', null, game.name, { id: 'gTitle' }));
+  if (duel) box.append(el('p', 'duel-banner', duel.label));
+  box.append(el('p', 'note', rules));
   const stage = el('div', 'g-stage'); const status = el('p', 'q-note', '', { 'aria-live': 'polite' });
   const acts = el('div', 'g-acts'); const foot = el('div', 'two');
   box.append(stage, status, acts, foot);
@@ -59,9 +61,18 @@ function frame(game, rules) {
   return { stage, status: (t) => { status.textContent = t; }, acts, foot };
 }
 function close() { stop(); if (g3d) g3d.disposeAll(); $('game').hidden = true; document.body.classList.remove('busy'); }
-function finish(f, game, text) {
-  f.status(text);
+function finish(f, game, text, score = 0) {
+  f.status(duel ? `Сенің ұпайың: ${score}.` : text); // досымен ойында Қарлығашпен есеп емес, өз ұпайың маңызды
   f.acts.textContent = '';
+  if (duel) {
+    // Досымен ойын: бір-ақ рет ойналады, ұпай серверге кетеді де, нәтиже көрсетіледі
+    const d = duel; duel = null;
+    const res = el('p', 'duel-res', 'Жіберіліп жатыр…', { 'aria-live': 'polite' });
+    f.stage.after(res);
+    Promise.resolve(d.onScore(score)).then((msg) => { res.textContent = msg; }).catch((e) => { res.textContent = e.message || 'Байланыс үзілді.'; });
+    f.foot.querySelector('button').focus();
+    return;
+  }
   const again = el('button', 'btn-main', 'Тағы ойнау', { on: () => start(game) });
   f.foot.prepend(again);
   again.focus();
@@ -100,6 +111,7 @@ async function start(game) {
 
 export function playGame(game, ctx) {
   ({ api, el, reduce, onLeft, look, nick } = ctx); use3d = ctx.use3d !== false && use3d !== false;
+  duel = ctx.duel || null; // { label, onScore(score) → нәтиже мәтіні }
   return start(game);
 }
 
@@ -123,7 +135,7 @@ const GAMES = {
       const hit = x > 0.38 && x < 0.62;
       if (hit) { const a = row.querySelector('i:not(.out)'); if (a) { a.classList.add('out'); won++; } }
       f.status(hit ? `Тиді! ${won} асық ұттың.` : 'Сәл ғана жетпеді. Тағы көр!');
-      if (!shots) { stop(); finish(f, game, won ? `Ойын бітті: ${won} асық ұттың!` : 'Ойын бітті. Келесі жолы міндетті түрде тигізесің!'); }
+      if (!shots) { stop(); finish(f, game, won ? `Ойын бітті: ${won} асық ұттың!` : 'Ойын бітті. Келесі жолы міндетті түрде тигізесің!', won); }
     };
   },
 
@@ -148,7 +160,7 @@ const GAMES = {
       }
     };
     const next = () => {
-      if (round > 4) { finish(f, game, wins === 4 ? 'Керемет! Төрт айналымның бәрін ұттың!' : `Ойын бітті: 4 айналымның ${wins}-ін ұттың.`); return; }
+      if (round > 4) { finish(f, game, wins === 4 ? 'Керемет! Төрт айналымның бәрін ұттың!' : `Ойын бітті: 4 айналымның ${wins}-ін ұттың.`, wins); return; }
       need = round; got = 0; setGround(); toss.disabled = false; air.className = 'bt-air';
       f.status(`${round}-айналым: тас ауада тұрғанда ${need} тас жина.`); toss.focus();
     };
@@ -187,7 +199,7 @@ const GAMES = {
       pos = [0, 1, 2]; place();
     };
     const play = () => {
-      if (round > 5) { finish(f, game, `Ойын бітті: 5 айналымның ${score}-інде таптың!`); return; }
+      if (round > 5) { finish(f, game, `Ойын бітті: 5 айналымның ${score}-інде таптың!`, score); return; }
       build(); ring = rnd(N);
       hands[ring].textContent = '💍'; hands[ring].classList.add('glow');
       f.status(`${round}-айналым: сақина осында. Бақылап тұр!`);
@@ -269,7 +281,7 @@ const GAMES = {
       const rest = (a) => a.reduce((x, y) => x + y, 0);
       b.kMe += rest(b.me); b.kOp += rest(b.op); b.me.fill(0); b.op.fill(0); draw();
       const text = b.kMe > b.kOp ? `Жеңдің! Сенің қазаның: ${b.kMe}, Қарлығашта: ${b.kOp}.` : b.kMe === b.kOp ? `Тең түстіңдер: ${b.kMe} : ${b.kOp}.` : `Бұл жолы Қарлығаш жеңді: ${b.kOp} : ${b.kMe}. Тағы көр!`;
-      finish(f, game, text);
+      finish(f, game, text, b.kMe);
     };
     const check = () => {
       if (b.kMe > WIN / 2 || b.kOp > WIN / 2) { end(); return true; }
@@ -309,7 +321,7 @@ const GAMES = {
     const deck = riddleDeck().slice(0, 5); let k = 0, score = 0, amp = 8, t = 0;
     if (!reduce) loop((dt) => { t += dt; seat.style.transform = `rotate(${amp * Math.sin(t / 520)}deg)`; });
     const ask = () => {
-      if (k >= deck.length) { finish(f, game, score === 5 ? 'Бес жұмбақтың бәрін шештің! Нағыз шешен екенсің.' : `Ойын бітті: 5 жұмбақтың ${score}-ін шештің.`); q.textContent = ''; opts.textContent = ''; return; }
+      if (k >= deck.length) { finish(f, game, score === 5 ? 'Бес жұмбақтың бәрін шештің! Нағыз шешен екенсің.' : `Ойын бітті: 5 жұмбақтың ${score}-ін шештің.`, score); q.textContent = ''; opts.textContent = ''; return; }
       const r = deck[k];
       q.textContent = `${k + 1}-жұмбақ: ${r.q}`; opts.textContent = '';
       f.status(`Шешкен жұмбақ: ${score}`);
@@ -333,7 +345,7 @@ const GAMES = {
     let p = 0, t = 0, started = false, done = false;
     const T = 20000;
     const draw = () => { mk.style.left = `calc(${50 + p * 45}% - 10px)`; };
-    const end = (text) => { done = true; stop(); pull.disabled = true; finish(f, game, text); };
+    const end = (text) => { done = true; stop(); pull.disabled = true; finish(f, game, text, p >= 1 ? 3 : p > 0 ? 2 : p > -1 ? 1 : 0); };
     pull.onclick = () => {
       if (done) return;
       p = Math.min(1, p + 0.06); draw();
@@ -370,7 +382,7 @@ const GAMES = {
       pts += got;
       field.classList.remove('hit'); void field.offsetWidth; if (got) field.classList.add('hit');
       f.status(`${got === 10 ? 'Дәл ортасына тиді! +10' : got ? `Тиді! +${got}` : 'Жебе жанынан өтіп кетті.'} · Жебе: ${arrows} · ұпай: ${pts}`);
-      if (!arrows) { stop(); finish(f, game, pts >= 30 ? `Мерген екенсің! ${pts} ұпай.` : `Ойын бітті: ${pts} ұпай. Тағы көр!`); }
+      if (!arrows) { stop(); finish(f, game, pts >= 30 ? `Мерген екенсің! ${pts} ұпай.` : `Ойын бітті: ${pts} ұпай. Тағы көр!`, Math.round(pts / 10)); }
     };
     shoot.focus();
   },
@@ -398,7 +410,7 @@ const GAMES = {
       const place = order.findIndex((l) => l.r.me) + 1;
       const ahead = order[place - 2];
       const hint = place === 1 ? 'Бірінші келдің! Оқыған беттерің атыңа қанат бітірді.' : `${place}-орын. ${ahead ? `Тағы ${Math.max(1, ahead.r.pages - d.me.pages + 1)} бет оқысаң, озуың мүмкін!` : ''}`;
-      finish(f, game, hint);
+      finish(f, game, hint, 6 - place);
     };
     go.onclick = () => {
       go.disabled = true; f.status('Аттар шапты!');
@@ -419,7 +431,7 @@ const GAMES = {
     const grab = el('button', 'btn-main', 'Ил!'); f.acts.append(grab);
     const coins = []; let spawned = 0, got = 0, passed = 0, t = 0, next = 400;
     const sp = reduce ? 0.00018 : 0.00028;
-    const end = () => { stop(); grab.disabled = true; finish(f, game, got >= 6 ? `Шебер шабандоз! 8 теңгенің ${got}-ін ілдің.` : `Ойын бітті: 8 теңгенің ${got}-ін ілдің.`); };
+    const end = () => { stop(); grab.disabled = true; finish(f, game, got >= 6 ? `Шебер шабандоз! 8 теңгенің ${got}-ін ілдің.` : `Ойын бітті: 8 теңгенің ${got}-ін ілдің.`, got); };
     loop((dt) => {
       t += dt;
       if (spawned < 8 && t >= next) { const c = el('i', 'tn-coin'); road.append(c); coins.push({ c, x: 1.05 }); spawned++; next = t + (reduce ? 2200 : 1500) + rnd(700); }
@@ -448,7 +460,7 @@ const GAMES = {
     const mine = () => {
       if (round > 4) {
         q.textContent = ''; opts.textContent = ''; who.textContent = '';
-        finish(f, game, me > bird ? `Айтыста жеңдің! ${me} : ${bird}.` : me === bird ? `Тең түстіңдер: ${me} : ${bird}. Екеуің де шешен екенсіңдер!` : `Бұл жолы Қарлығаш жеңді: ${bird} : ${me}. Тағы айтысайық!`);
+        finish(f, game, me > bird ? `Айтыста жеңдің! ${me} : ${bird}.` : me === bird ? `Тең түстіңдер: ${me} : ${bird}. Екеуің де шешен екенсіңдер!` : `Бұл жолы Қарлығаш жеңді: ${bird} : ${me}. Тағы айтысайық!`, me);
         return;
       }
       const r = deck[k++]; who.textContent = `${round}-айналым. Сенің кезегің:`; q.textContent = r.q; opts.textContent = '';
@@ -489,7 +501,7 @@ const GAMES = {
     R.onclick = () => { lane = Math.min(2, lane + 1); drawMe(); };
     const key = (e) => { if (e.key === 'ArrowLeft') L.onclick(); if (e.key === 'ArrowRight') R.onclick(); };
     document.addEventListener('keydown', key);
-    const end = (text) => { document.removeEventListener('keydown', key); stop(); L.disabled = R.disabled = true; finish(f, game, text); };
+    const end = (text) => { document.removeEventListener('keydown', key); stop(); L.disabled = R.disabled = true; finish(f, game, text, hits >= 3 ? 0 : 3 - hits); };
     drawMe(); f.status('Шап! Межеге дейін 22 секунд.');
     loop((dt) => {
       t += dt; barIn.style.width = `${Math.min(100, t / T * 100)}%`;

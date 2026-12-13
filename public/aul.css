@@ -429,3 +429,30 @@ body.no3d .view-row, body.quizing .view-row { display: none; }
 .lib-pick b { display: block; font-size: 18px; line-height: 1.2; }
 .lib-pick small { display: block; color: var(--soft); font-weight: 700; margin-top: 2px; }
 .lib-pick .state { display: inline-block; margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--red); }
+
+/* Әңгіме: дайын сөздермен екі жақты */
+.chat-list { display: grid; gap: 8px; }
+.chat-row { position: relative; display: grid; gap: 2px; text-align: left; min-height: 56px; padding: 10px 44px 10px 14px; border-radius: 16px; border: 2px solid var(--line); background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.chat-row b { font-size: 16px; }
+.chat-row span { font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-row.unread { border-color: var(--red); }
+.chat-row .badge { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); min-width: 26px; height: 26px; border-radius: 13px; background: var(--red); color: #fff; font: 900 14px/26px var(--font); font-style: normal; text-align: center; }
+.chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 34vh; min-height: 90px; overflow-y: auto; padding: 10px; border-radius: 16px; background: #fff; border: 2px solid var(--line); overscroll-behavior: contain; }
+.chat-log .msg { margin: 0; max-width: 80%; padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #EAF2F5; font-weight: 700; font-size: 16px; line-height: 1.3; align-self: flex-start; }
+.chat-log .msg.mine { align-self: flex-end; background: #FCE3CF; border-radius: 16px 16px 4px 16px; }
+.phr-pad { display: grid; gap: 4px; }
+
+/* Досымен ойын */
+.duels { display: grid; gap: 8px; margin-top: 6px; }
+.duels h3 { margin: 6px 0 0; font-size: 17px; }
+.duel { margin: 0; padding: 10px 12px; border-radius: 14px; background: #fff; border: 2px solid var(--line); font-weight: 700; font-size: 15px; line-height: 1.35; }
+.duel p { margin: 0 0 8px; }
+.duel.turn { border-color: var(--gold); background: #FFF6E2; }
+.duel.win { border-color: var(--green); }
+.duel.lose { border-color: #C9B9A6; }
+.duel-banner { margin: 0 0 6px; padding: 8px 12px; border-radius: 12px; background: #FFF6E2; border: 2px solid var(--gold); font-weight: 800; }
+.duel-res { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: #EEF6EC; border: 2px solid var(--green); font-weight: 800; font-size: 16px; }
+.dock button.dot { position: relative; }
+.dock button.dot::after { content: ''; position: absolute; top: 6px; right: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
+.chat-log { max-height: 30vh; }
+.phr-pad { max-height: 36vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }

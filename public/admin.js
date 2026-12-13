@@ -112,6 +112,7 @@
       </article>`).join('')}</div>`;
   }
   const INV = { pending: 'күтіп тұр', accepted: 'қабылдады', declined: 'бас тартты', replaced: 'қайта шақырылды', done: 'келді' };
+  const DUEL = { new: 'басталмады', open: 'досы әлі ойнамады', done: 'ойнап болды', declined: 'бас тартты' };
   const miniList = (title, rows, fn) => `<details class="det"><summary>${title} <span class="muted">(${rows.length})</span></summary>
     ${rows.length ? `<ol class="mini">${rows.map(fn).join('')}</ol>` : '<p class="muted small">Әзірге жоқ.</p>'}</details>`;
   function detailHtml(d) {
@@ -129,6 +130,7 @@
         Барлық жинаған ою: ${d.earned} · барлық оқыған беті: ${d.pagesTotal}${d.avatar ? ` · бейнесі: ${LOOKN[d.avatar.type] || ''}` : ''}</p>
       ${miniList('Ойындары', d.plays, (r) => `<li><b>${esc(r.name)}</b><span>${r.n} рет · соңғысы ${ago(r.last)}</span></li>`)}
       ${miniList('Ою тарихы', d.ledger, (r) => `<li><b>${esc(r.label)}</b><span>${r.amount > 0 ? '+' : ''}${r.amount} · ${fmtDate(r.at)}</span></li>`)}
+      ${miniList('Достарымен ойындары', d.duels || [], (r) => `<li><b>${esc(r.game)} · ${r.started ? 'шақырды' : 'шақырылды'}: ${esc(r.who)}</b><span>${DUEL[r.status] || esc(r.status)}${r.my != null ? ` · ${r.my}${r.their != null ? ' : ' + r.their : ''}` : ''} · ${fmtDate(r.at)}</span></li>`)}
       ${miniList('Жіберген жылы сөздері', d.phrasesSent, (r) => `<li><b>«${esc(r.text)}» → ${esc(r.who)}</b><span>${fmtDate(r.at)}</span></li>`)}
       ${miniList('Алған жылы сөздері', d.phrasesGot, (r) => `<li><b>${esc(r.who)}: «${esc(r.text)}»</b><span>${fmtDate(r.at)}</span></li>`)}
       ${miniList('Қонаққа шақырғандары', d.invitesSent, (r) => `<li><b>${esc(r.who)}</b><span>${INV[r.status] || esc(r.status)} · ${fmtDate(r.at)}</span></li>`)}
