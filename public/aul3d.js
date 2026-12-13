@@ -229,8 +229,8 @@ function makeYurt(p) {
   return g;
 }
 
-function makeLabel(text, me) {
-  if (text.length > 14) text = text.slice(0, 13) + '…'; // ұзын ат ауылдағы белгіні тым кеңейтпесін
+function makeLabel(text, me, max = 14) {
+  if (text.length > max) text = text.slice(0, max - 1) + '…'; // ұзын ат ауылдағы белгіні тым кеңейтпесін
   const c = document.createElement('canvas'); const g = c.getContext('2d');
   const font = '800 44px Nunito, system-ui, sans-serif';
   g.font = font; const w = Math.ceil(g.measureText(text).width) + 48;
@@ -389,35 +389,156 @@ function roomShell(doorColor, has = () => true) {
     const dOrn = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), soft('#E9A93B')); dOrn.position.set(0, 1.0, R - 0.18); room.add(dOrn);
   }
 }
+// ------------------------------------------------------------ Кітап сөресі
+const SHELF_COLS = 13, SHELF_ROWS = 3, SPINE_W = 64, SPINE_H = 256;
+let shelfGroup = null, shelfBooks = [], pulled = null;
+function spineAtlas(books) {
+  const cols = 16, c = document.createElement('canvas'); c.width = cols * SPINE_W; c.height = Math.ceil(Math.max(1, books.length) / cols) * SPINE_H;
+  const g = c.getContext('2d');
+  books.forEach((b, i) => {
+    const x = (i % cols) * SPINE_W, y = Math.floor(i / cols) * SPINE_H, col = BOOK_COLORS[i % BOOK_COLORS.length];
+    g.fillStyle = col; g.fillRect(x, y, SPINE_W, SPINE_H);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 6, y, 5, SPINE_H);
+    g.fillStyle = '#E9A93B'; g.fillRect(x, y + 14, SPINE_W, 6); g.fillRect(x, y + SPINE_H - 20, SPINE_W, 6);
+    // Атауы түбірдің бойымен, төменнен жоғары жазылады
+    g.save(); g.translate(x + SPINE_W / 2 + 2, y + SPINE_H - 30); g.rotate(-Math.PI / 2);
+    g.fillStyle = '#FFFDF8'; g.textBaseline = 'middle';
+    let size = 30; const t = b.title;
+    do { g.font = `800 ${size}px Nunito, system-ui, sans-serif`; size -= 2; } while (g.measureText(t).width > SPINE_H - 64 && size > 15);
+    let text = t; while (g.measureText(text).width > SPINE_H - 64 && text.length > 3) text = text.slice(0, -2) + '…';
+    g.fillText(text, 0, 0); g.restore();
+    if (b.points >= 100) { g.fillStyle = '#FFE08A'; g.font = '700 26px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('★', x + SPINE_W / 2, y + 36); g.textAlign = 'start'; }
+  });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return { tex, cols, rows: c.height / SPINE_H };
+}
+function buildShelf(books) {
+  const shelf = new THREE.Group(); shelf.position.set(-1.85, 0, -4.35); shelf.lookAt(0, 0, 0); room.add(shelf); shelfGroup = shelf; shelfBooks = []; pulled = null;
+  const wood = soft('#8A5A3B'), W = 2.1;
+  for (const y of [0.05, 0.62, 1.19, 1.76]) { const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.06, 0.4), wood); b.position.y = y; shelf.add(b); }
+  for (const x of [-W / 2, W / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.8, 0.4), wood); b.position.set(x, 0.9, 0); shelf.add(b); }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W, 1.8, 0.03), soft('#6E4329')); back.position.set(0, 0.9, -0.19); shelf.add(back);
+  const fit = SHELF_COLS * SHELF_ROWS, shown = books.slice(-fit).reverse(); // ең соңғы оқылғандары
+  if (shown.length) {
+    const atlas = spineAtlas(shown);
+    shown.forEach((b, i) => {
+      const row = Math.floor(i / SHELF_COLS), col = i % SHELF_COLS;
+      const h = 0.4 + ((i * 7) % 4) * 0.03, w = 0.13;
+      const bk = new THREE.Group(); bk.position.set(-W / 2 + 0.12 + col * 0.143, 0.08 + (SHELF_ROWS - 1 - row) * 0.57, 0.02); shelf.add(bk);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.28), soft(BOOK_COLORS[i % BOOK_COLORS.length])); body.position.y = h / 2; bk.add(body);
+      const geo = new THREE.PlaneGeometry(w * 0.98, h * 0.98), uv = geo.attributes.uv;
+      const cx = i % atlas.cols, cy = Math.floor(i / atlas.cols), u0 = cx / atlas.cols, u1 = (cx + 1) / atlas.cols, v1 = 1 - cy / atlas.rows, v0 = 1 - (cy + 1) / atlas.rows;
+      uv.setXY(0, u0, v1); uv.setXY(1, u1, v1); uv.setXY(2, u0, v0); uv.setXY(3, u1, v0);
+      const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: atlas.tex })); face.position.set(0, h / 2, 0.141); bk.add(face);
+      bk.traverse((o) => { o.userData.click = 'book'; o.userData.book = b.id; });
+      bk.userData.home = bk.position.z; shelfBooks.push(bk);
+    });
+  } else {
+    const note = makeLabel('Сөре бос: ертегі оқы!', false); note.scale.multiplyScalar(0.4); note.position.set(0, 0.9, 0.1); shelf.add(note);
+  }
+  const more = books.length > fit ? ` (+${books.length - fit})` : '';
+  const sl = makeLabel(`Кітап сөресі · ${books.length}${more}`, 'place', 26); sl.scale.multiplyScalar(0.45); sl.position.set(0, 2.12, 0); shelf.add(sl);
+  shelf.traverse((o) => { if (!o.userData.click) o.userData.click = 'books'; }); homeClickables.push(shelf);
+}
+function pullBook(id) {
+  pulled = shelfBooks.find((b) => b.children[0].userData.book === id) || null;
+}
+
+// ------------------------------------------------------------ Жетістіктер сандығы
+let chest = null;
+function medalTex(icon, got) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = got ? '#C4473A' : '#8C8C8C'; g.beginPath(); g.moveTo(40, 0); g.lineTo(64, 40); g.lineTo(88, 0); g.closePath(); g.fill();
+  const grd = g.createRadialGradient(56, 66, 6, 64, 76, 50); grd.addColorStop(0, got ? '#FFE9A3' : '#E4E4E4'); grd.addColorStop(1, got ? '#D9973B' : '#9A9A9A');
+  g.fillStyle = grd; g.beginPath(); g.arc(64, 78, 46, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 5; g.strokeStyle = got ? '#A86A1E' : '#777'; g.stroke();
+  g.font = '52px "Noto Color Emoji", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 64, 80);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildChest(list) {
+  const grp = new THREE.Group(); grp.position.set(1.75, 0, -4.3); grp.lookAt(0, 0, 0); room.add(grp);
+  const wood = soft('#7A4A2C'), gold = soft('#E9A93B');
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.62), wood); body.position.y = 0.3; grp.add(body);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.42), new THREE.MeshLambertMaterial({ map: rectOrnamentTex() })); front.position.set(0, 0.3, 0.311); grp.add(front);
+  for (const x of [-0.53, 0.53]) for (const z of [-0.29, 0.29]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.57, 0.07), gold); c.position.set(x, 0.3, z); grp.add(c); }
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.52), soft('#3A2A22')); inner.position.y = 0.55; grp.add(inner);
+  // Қақпақ артқы жиегінен ашылады
+  const hinge = new THREE.Group(); hinge.position.set(0, 0.575, -0.31); grp.add(hinge);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 1.1, 20, 1, false, 0, Math.PI), wood);
+  lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.set(0, 0, 0.31); hinge.add(lid);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.315, 0.08, 20, 1, false, 0, Math.PI), gold);
+  band.rotation.copy(lid.rotation); band.position.copy(lid.position); hinge.add(band);
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.03), gold); lock.position.set(0, -0.02, 0.63); hinge.add(lock);
+  const label = makeLabel('Жетістіктер сандығы', 'place', 26); label.scale.multiplyScalar(0.3); label.position.set(0, 0.95, 0); grp.add(label);
+  const got = list.filter((a) => a.got).slice(-9);
+  const medals = got.map((a, i) => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: medalTex(a.icon, true), transparent: true, depthWrite: false }));
+    m.renderOrder = 5; m.scale.setScalar(0.001); m.position.set(0, 0.45, 0); m.visible = false; grp.add(m);
+    // Медальдар сандықтың үстінде екі қатар доға болып тұрады
+    const row = Math.floor(i / 3), inRow = Math.min(3, got.length - row * 3), j = i % 3;
+    m.userData.to = new THREE.Vector3((j - (inRow - 1) / 2) * 0.3, 1.22 + row * 0.3, 0.2);
+    m.userData.delay = i * 0.12; return m;
+  });
+  grp.traverse((o) => { o.userData.click = 'chest'; }); homeClickables.push(grp);
+  chest = { grp, hinge, medals, open: 0, target: 0, t: 0, count: got.length, total: list.length };
+}
+function chestStep(dt) {
+  if (!chest) return;
+  const c = chest, k = reduce ? 1 : Math.min(1, dt * 4);
+  c.open += (c.target - c.open) * k; if (Math.abs(c.target - c.open) < 0.002) c.open = c.target;
+  c.hinge.rotation.x = -1.9 * c.open;
+  c.t = c.target ? c.t + dt : 0;
+  c.medals.forEach((m) => {
+    const p = c.target ? (reduce ? 1 : Math.max(0, Math.min(1, (c.t - 0.35 - m.userData.delay) / 0.6))) : 0;
+    const e = 1 - Math.pow(1 - p, 3);
+    m.visible = p > 0;
+    m.position.set(m.userData.to.x * e, 0.45 + (m.userData.to.y - 0.45) * e + (reduce || p < 1 ? 0 : Math.sin(clock.elapsedTime * 2 + m.userData.delay * 9) * 0.03), m.userData.to.z * e);
+    m.scale.setScalar(Math.max(0.001, 0.27 * e));
+  });
+}
+// Камераны затқа жақындату (сөре немесе сандық)
+function lookAtThing(kind) {
+  const obj = kind === 'chest' ? chest && chest.grp : shelfGroup; if (!obj) return;
+  const face = new THREE.Vector3(); obj.getWorldDirection(face); face.y = 0; face.normalize(); // заттың алды үйдің ортасына қарайды
+  // Камера дастарқан басындағы балалардың алдында тұрады (2.6-дан алыс емес)
+  const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+  const need = kind === 'chest' ? 0.75 : 1.15;
+  const dist = Math.min(2.6, Math.max(kind === 'chest' ? 2.2 : 2.0, need / Math.tan(half)));
+  const local = new THREE.Vector3(0, kind === 'chest' ? 1.05 : 0.95, 0);
+  // Тар экранда сөре толық сыймаса, ең соңғы оқылған кітаптар тұрған шеті көрсетіледі
+  if (kind !== 'chest') { const over = need - Math.tan(half) * dist; if (over > 0) local.x = -over; }
+  const at = obj.localToWorld(local);
+  const toP = at.clone().add(face.multiplyScalar(dist)); toP.y = kind === 'chest' ? 1.45 : 1.3;
+  if (reduce) { controls.target.copy(at); camera.position.copy(toP); return; }
+  fly = { t: 0, fromT: controls.target.clone(), toT: at, fromP: camera.position.clone(), toP };
+}
+function openChest3d() { if (!chest) return 0; lookAtThing('chest'); chest.target = 1; chest.t = 0; return chest.count; }
+function closeChest3d() { if (chest) chest.target = 0; }
+function roomReset() {
+  pulled = null; closeChest3d();
+  if (reduce) { controls.target.set(0, 0.75, -0.9); camera.position.set(0, 2.3, 4.1); return; }
+  fly = { t: 0, fromT: controls.target.clone(), toT: new THREE.Vector3(0, 0.75, -0.9), fromP: camera.position.clone(), toP: new THREE.Vector3(0, 2.3, 4.1) };
+}
+
 function buildRoom(p) {
   newRoom();
   const has = (id) => hasPart(p, id), R = 5, H = 1.9;
   roomShell(p.door, has);
-  // Кітап сөресі: оқыған ертегі саны
-  const shelf = new THREE.Group(); shelf.position.set(-3.3, 0, -3.5); shelf.lookAt(0, 0, 0); room.add(shelf);
-  const wood = soft('#8A5A3B');
-  for (const y of [0.05, 0.62, 1.19, 1.76]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.4), wood); b.position.y = y; shelf.add(b); }
-  for (const x of [-0.85, 0.85]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.8, 0.4), wood); b.position.set(x, 0.9, 0); shelf.add(b); }
-  const n = Math.min(p.books.length, 36);
-  for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / 12), col = i % 12;
-    const h = 0.38 + ((i * 7) % 4) * 0.035;
-    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.11, h, 0.3), soft(BOOK_COLORS[i % BOOK_COLORS.length]));
-    bk.position.set(-0.75 + col * 0.135, 0.08 + row * 0.57 + h / 2, 0); shelf.add(bk);
-  }
-  const sl = makeLabel(`Кітаптар: ${p.books.length}`, false); sl.scale.multiplyScalar(0.45); sl.position.set(0, 2.15, 0); shelf.add(sl);
-  shelf.traverse((o) => { o.userData.click = 'books'; }); homeClickables.push(shelf);
+  // Кітап сөресі: әр оқылған ертегі сөреде өз атауымен тұрады
+  buildShelf(p.books || []);
+  // Жетістіктер сандығы: әр үйде бар, басқанда қақпағы ашылып, медальдар шығады
+  buildChest(p.achievements || []);
   // Бөліктерге байланысты заттар
   if (has('baskur')) { const band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.12, R - 0.12, 0.22, 40, 1, true), new THREE.MeshLambertMaterial({ color: '#C4473A', side: THREE.BackSide })); band.position.y = H - 0.15; room.add(band); }
   if (has('tekemet')) { const rug = new THREE.Mesh(new THREE.CircleGeometry(3.3, 48), new THREE.MeshLambertMaterial({ map: ornamentTex('#C4473A', '#E9A93B', '#F7F0E3', 4) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; room.add(rug); }
   if (has('sandyq')) {
-    const chest = new THREE.Group(); chest.position.set(0, 0, -R + 0.75); room.add(chest);
+    const chest = new THREE.Group(); chest.position.set(3.5, 0, -2.7); chest.lookAt(0, 0, 0); room.add(chest);
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 0.75), soft('#6E4329')); box.position.y = 0.375; chest.add(box);
     const trim = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.1, 0.79), soft('#E9A93B')); trim.position.y = 0.72; chest.add(trim);
     ['#C4473A', '#2F6DB0', '#4F8A5B', '#E9A93B', '#F7F0E3'].forEach((c, i) => { const q = new THREE.Mesh(new THREE.BoxGeometry(1.6 - i * 0.05, 0.16, 0.62), soft(c)); q.position.y = 0.86 + i * 0.165; chest.add(q); });
   }
   if (has('dombyra')) {
-    const d = new THREE.Group(); d.position.set(3.4, 1.1, -3.55); d.lookAt(0, 1.1, 0); room.add(d);
+    const d = new THREE.Group(); d.position.set(-4.25, 1.3, -2.2); d.lookAt(0, 1.3, 0); room.add(d);
     ball(d, [0, -0.25, 0.05], 0.26, soft('#B5763F'), 0.8, 1.15, 0.35);
     bone(d, [0, -0.05, 0.06], [0, 0.95, 0.06], 0.04, soft('#6E4329'));
     ball(d, [0, -0.25, 0.13], 0.05, soft('#3A2A22'));
@@ -839,6 +960,15 @@ function coverPoint(id) {
   const v = m.getWorldPosition(new THREE.Vector3()).project(camera);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
 }
+// Тесттер үшін: бөлмедегі заттың (сөре, кітап, сандық) экрандағы орны
+function roomPoint(kind, id) {
+  let obj = kind === 'chest' ? chest && chest.grp : kind === 'book' ? shelfBooks.find((b) => b.children[0].userData.book === id) : shelfGroup;
+  if (!obj) return null;
+  camera.updateMatrixWorld();
+  const v = obj.getWorldPosition(new THREE.Vector3()); v.y += kind === 'chest' ? 0.3 : kind === 'book' ? 0.2 : 1.3;
+  v.project(camera);
+  return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
+}
 function buildLibrary(info) {
   newRoom(); roomShell('#2F6DB0');
   const items = info.items || [];
@@ -912,7 +1042,7 @@ function enterHome(h) {
   resize();
 }
 function exitHome() {
-  inside = null;
+  inside = null; chest = null; shelfBooks = []; shelfGroup = null; pulled = null;
   const v = savedView; camera.position.copy(v.pos); controls.target.copy(v.target);
   Object.assign(controls, { minDistance: v.min, maxDistance: v.max, minPolarAngle: v.minP, maxPolarAngle: v.maxP, enablePan: true });
   libCovers = []; libSel = null; spin = null;
@@ -929,7 +1059,14 @@ canvas.addEventListener('pointerup', (e) => {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   if (inside && inside.library) { const c = ray.intersectObjects(libCovers, false).find((x) => x.object.visible); if (c) { libSelect(c.object.userData.cover); hooks.onCover && hooks.onCover(c.object.userData.cover); } return; }
-  if (inside) { if (ray.intersectObjects(homeClickables, true).length) hooks.onShelf && hooks.onShelf(); return; }
+  if (inside) {
+    const h = ray.intersectObjects(homeClickables, true)[0]; if (!h) return;
+    const d = h.object.userData;
+    if (d.click === 'book') { lookAtThing('books'); pullBook(d.book); hooks.onBook ? hooks.onBook(d.book) : hooks.onShelf && hooks.onShelf(); }
+    else if (d.click === 'chest') { hooks.onChest ? hooks.onChest() : hooks.onShelf && hooks.onShelf(); }
+    else { lookAtThing('books'); hooks.onShelf && hooks.onShelf(); }
+    return;
+  }
   const pl = ray.intersectObjects([...Object.values(places).map((p) => p.g), ...lanterns, neighbourGroup], true).find((x) => x.object.userData.place);
   const hy = ray.intersectObjects(yurts, true).find((x) => x.object.userData.yurt);
   if (pl && (!hy || pl.distance < hy.distance)) { const name = pl.object.userData.place; if (!name.startsWith('neighbour')) focusPlace(name); hooks.onPlace && hooks.onPlace(name); return; }
@@ -973,6 +1110,8 @@ renderer.setAnimationLoop(() => {
     if (camera.position.y > roofY) camera.position.y = roofY;
     if (camera.position.y < 0.5) camera.position.y = 0.5;
     if (!reduce) guests.forEach((g) => { g.k.position.y = 0.08 + Math.abs(Math.sin(t * 2.2 + g.phase)) * 0.03; });
+    chestStep(dt);
+    for (const b of shelfBooks) { const to = b === pulled ? b.userData.home + 0.16 : b.userData.home; b.position.z += (to - b.position.z) * (reduce ? 1 : Math.min(1, dt * 8)); }
     renderer.render(homeScene, camera);
   } else {
     const rep = replaying(), festive = partyOn || rep;
@@ -1046,7 +1185,7 @@ export function start(h) {
   });
 }
 export const view = {
-  setInset, setHonor, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, overview, libLayout, libSelect, libTurn, libItems, coverPoint, floatText, party, replay,
+  setInset, setHonor, placeHomes, setLanterns, setNeighbours, setMarker, focusPlace, focusNeighbour, rebuildHome, focusHome, focusTree, enterHome, enterLibrary, exitHome, overview, openChest: openChest3d, closeChest: closeChest3d, roomReset, roomPoint, lookAtThing, pullBook, libLayout, libSelect, libTurn, libItems, coverPoint, floatText, party, replay,
   setGoal: (frac) => { _setGoal(frac); leafCount = leaves.filter((l) => l.visible).length; }
 };
 if (location.hash === '#debug' || new URLSearchParams(location.search).has('debug3d')) window.__aul = { camera, controls, animals, eagle };

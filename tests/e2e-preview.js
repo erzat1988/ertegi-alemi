@@ -74,6 +74,50 @@ async function readStory(call, sid, wrongFirst) {
   await readStory(P, ids[1]);
   ok('тексеру тіркелгісі: толық үй, 11 ойын, шек жоқ, балаларға хабар жоқ');
 
+  // --- Демо-достар: тек әкімшіге көрінеді және жауап береді
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  v = (await P('GET', '/api/village')).j;
+  const bots = v.homes.filter((h) => /\(демо\)$/.test(h.nickname));
+  assert(bots.length === 3, `three demo friends in the admin village (${bots.length})`);
+  const [aig, erl, dana] = ['Айгөлек (демо)', 'Ерлан (демо)', 'Дана (демо)'].map((n) => bots.find((h) => h.nickname === n));
+  assert(aig && erl && dana, 'demo names');
+  assert(v.chats.some((c) => c.id === aig.id && c.last), 'Айгөлек has written first');
+  assert(v.duels.some((d) => d.withId === erl.id && d.role === 'turn'), 'Ерлан challenged the admin');
+  const myHome = (await P('GET', `/api/village/homes/${v.me.id}`)).j;
+  assert(myHome.books.length >= 12 && myHome.books[0].id, `admin shelf has books with ids (${myHome.books.length})`);
+  assert(myHome.achievements.length >= 15 && myHome.achievements.filter((x) => x.got).length >= 5, 'achievements present, several earned');
+  assert(myHome.guests.includes('Айгөлек (демо)'), 'Айгөлек is a guest at the admin home');
+  const aigHome = (await P('GET', `/api/village/homes/${aig.id}`)).j;
+  assert(aigHome.books.length === 14 && aigHome.parts.length === 10, 'Айгөлек has a full home and 14 books');
+  // сөйлесу: демо-дос жауап қайтарады
+  assert((await P('POST', '/api/village/react', { to: aig.id, phrase: 6 })).status === 200, 'admin can talk to a demo friend');
+  // ойын: әкімші кезегін ойнайды, демо-дос өз кезегін ойнайды
+  const turn = v.duels.find((d) => d.withId === erl.id);
+  assert((await P('POST', `/api/village/duel/${turn.id}/score`, { score: 4 })).status === 200, 'admin plays Ерлан\'s challenge');
+  const dc = await P('POST', '/api/village/duel', { to: dana.id, game: 'asyq' });
+  assert(dc.status === 200, 'admin challenges Дана ' + JSON.stringify(dc.j));
+  assert((await P('POST', `/api/village/duel/${dc.j.id}/score`, { score: 3 })).status === 200, 'admin plays first');
+  assert((await P('POST', '/api/village/invite', { to: [dana.id] })).status === 200, 'admin invites Дана');
+  await sleep(4800);
+  const ch = (await P('GET', `/api/village/chat/${aig.id}`)).j;
+  assert(ch.messages.length >= 4 && !ch.messages[ch.messages.length - 1].mine, 'Айгөлек replied');
+  const dv = (await P('GET', '/api/village')).j.duels.find((d) => d.id === dc.j.id);
+  assert(dv && dv.role === 'done' && dv.result, 'Дана played her turn: ' + JSON.stringify(dv));
+  const again = (await P('GET', `/api/village/homes/${v.me.id}`)).j;
+  assert(again.guests.includes('Дана (демо)'), 'Дана came as a guest');
+  // балалар демо-досты көрмейді және оған жаза алмайды
+  const vb0 = (await B('GET', '/api/village')).j;
+  assert(!JSON.stringify(vb0).includes('(демо)'), 'children do not see demo friends');
+  assert((await B('GET', `/api/village/homes/${aig.id}`)).status === 404, 'child cannot open a demo home');
+  assert((await B('POST', '/api/village/react', { to: aig.id, phrase: 0 })).status >= 400, 'child cannot message a demo friend');
+  assert((await B('GET', `/api/village/chat/${aig.id}`)).status >= 400, 'child cannot open a demo chat');
+  // қайта кіргенде таныстыру басынан басталады
+  await P('POST', '/api/admin/preview', { mode: 'full' }, true);
+  const v2 = (await P('GET', '/api/village')).j;
+  assert(v2.duels.filter((d) => d.withId === erl.id && d.role === 'turn').length === 1 && !v2.duels.some((d) => d.withId === dana.id), 'demo resets on re-entry');
+  assert(db.prepare('SELECT COUNT(*) n FROM users WHERE preview = 2').get().n === 3, 'still three demo friends');
+  ok('демо-достар: жазады, жауап береді, ойын кезегін ойнайды, қонаққа келеді; балаларға көрінбейді');
+
   // --- Балаларға көрінбейді, рейтингке және статистикаға кірмейді
   const vb = (await B('GET', '/api/village')).j;
   assert(!JSON.stringify(vb).includes('Әкімші (тексеру)'), 'children do not see the preview home');
@@ -81,9 +125,9 @@ async function readStory(call, sid, wrongFirst) {
   const ov = (await A('GET', '/api/admin/overview', null, true)).j;
   assert(ov.users === users0, 'overview child count unchanged');
   const ul = (await A('GET', '/api/admin/users?size=100', null, true)).j;
-  assert(!ul.rows.some((r) => r.nickname === 'Әкімші (тексеру)'), 'not in admin child list');
+  assert(!ul.rows.some((r) => r.nickname === 'Әкімші (тексеру)' || /\(демо\)/.test(r.nickname)), 'not in admin child list');
   const cp = (await A('GET', '/api/admin/cleanup?kind=all', null, true)).j;
-  if (cp && Array.isArray(cp.sample)) assert(!cp.sample.includes('Әкімші (тексеру)'), 'not in cleanup');
+  if (cp && Array.isArray(cp.sample)) assert(!cp.sample.some((n) => n === 'Әкімші (тексеру)' || /\(демо\)/.test(n)), 'not in cleanup');
   const visits = db.prepare('SELECT COUNT(*) n FROM visits WHERE host_id = ? AND guest_id IN (SELECT id FROM users WHERE preview = 1)').get(aId).n;
   assert(visits === 0, 'preview visit not recorded');
   ok('балаларға, рейтингке, статистикаға және тазалауға көрінбейді');
@@ -112,5 +156,46 @@ async function readStory(call, sid, wrongFirst) {
   const db2 = (await A('GET', `/api/admin/users/${bId}`, null, true)).j.detail;
   assert(db2.phrasesGot.length === 1 && db2.phrasesGot[0].who === a.nick && db2.invitesGot.length === 1 && db2.visitsMade.length === 1, 'receiver side listed');
   ok('баланың толық мәліметі: тест жауаптары, ою тарихы, ойындар, сөздер, шақыру, қонақ');
+
+  // --- Браузерде: сөредегі кітап және жетістіктер сандығы (3D)
+  const { chromium } = require('playwright');
+  await P('POST', '/api/admin/preview', { mode: 'full' }, true);
+  const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  const pr2 = await page.request.post(BASE + '/api/admin/preview', { headers: { 'X-Admin-Token': ADMIN, 'X-Ertegi': '1', 'Content-Type': 'application/json' }, data: { mode: 'full' } });
+  assert(pr2.status() === 200, 'browser preview login');
+  await page.goto(BASE + '/aul.html'); await page.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+  await page.waitForTimeout(800);
+  for (let i = 0; i < 2; i++) if (await page.locator('#sheet:not([hidden])').count()) { await page.click('#sheet .close'); await page.waitForTimeout(300); }
+  const me = await page.evaluate(async () => (await (await fetch('/api/village', { headers: { 'X-Ertegi': '1' } })).json()).me.id);
+  await page.evaluate((id) => window.__ertegiLib.card(id), me);
+  await page.getByRole('button', { name: 'Үйге кіру' }).click(); await page.waitForTimeout(2000);
+  const homeJ = (await P('GET', `/api/village/homes/${me}`)).j, last = homeJ.books[homeJ.books.length - 1];
+  await page.click('#shelfBtn'); await page.waitForSelector('#sheet:not([hidden]) .shelf-book');
+  assert(await page.locator('#sheet .shelf-book').count() === homeJ.books.length, 'shelf list shows every book');
+  await page.click('#sheet .close'); await page.waitForTimeout(1300);
+  const bp = await page.evaluate((id) => window.__ertegiLib.room('book', id), last.id);
+  assert(bp && bp.x > 0 && bp.x < 390, 'book is on the 3D shelf and on screen ' + JSON.stringify(bp));
+  await page.mouse.click(bp.x, bp.y);
+  await page.waitForTimeout(600); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/pv-book.png' });
+  await page.waitForSelector('#sheet:not([hidden]) #bookRead', { timeout: 8000 });
+  assert((await page.textContent('#sheetTitle')) === last.title, 'tapped book opens its card');
+  await page.click('#sheet .close'); await page.waitForTimeout(300);
+  await page.click('#achBtn');
+  await page.waitForTimeout(1500); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/pv-chest.png' });
+  await page.waitForSelector('#sheet:not([hidden]) .ach-grid', { timeout: 8000 });
+  await page.click('#sheet .close'); await page.waitForTimeout(600);
+  // камера сандықтың алдында: енді 3D сандықты басамыз
+  const cp2 = await page.evaluate(() => window.__ertegiLib.room('chest'));
+  assert(cp2 && cp2.x > 0 && cp2.x < 390 && cp2.y > 0 && cp2.y < 844, 'chest on screen ' + JSON.stringify(cp2));
+  await page.mouse.click(cp2.x, cp2.y);
+  await page.waitForSelector('#sheet:not([hidden]) .ach-grid', { timeout: 8000 });
+  assert((await page.textContent('#sheetTitle')) === 'Жетістіктер сандығы', 'chest opens the achievements');
+  const gotN = await page.locator('#sheet .ach.got').count();
+  assert(gotN === homeJ.achievements.filter((x) => x.got).length && gotN >= 5, `earned achievements in colour (${gotN})`);
+  assert(errs.length === 0, 'no page errors: ' + errs.join('; '));
+  await br.close();
+  ok('үйдегі сөре: әр кітап атымен, басқанда ашылады; жетістіктер сандығы ашылады');
   console.log('Тексеру тіркелгісі тесттері өтті');
 })().catch((e) => { console.error(e); process.exit(1); });

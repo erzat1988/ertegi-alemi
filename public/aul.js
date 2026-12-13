@@ -119,13 +119,18 @@ function nextToast() {
 // ------------------------------------------------------------ Парақша
 let lastFocus = null;
 function openSheet(title, build) {
+  if (onSheetClose) { const f = onSheetClose; onSheetClose = null; f(); }
   lastFocus = document.activeElement;
   const box = $('sheetIn'); box.textContent = '';
   const head = el('div', 'sheet-head'); head.append(el('h2', null, title, { id: 'sheetTitle' }), el('button', 'close', '×', { 'aria-label': 'Жабу', on: closeSheet }));
   box.append(head); build(box);
   $('sheet').hidden = false; box.querySelector('.close').focus();
 }
-function closeSheet() { $('sheet').hidden = true; if (lastFocus && lastFocus.isConnected) lastFocus.focus(); }
+let onSheetClose = null;
+function closeSheet() {
+  $('sheet').hidden = true; if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+  const f = onSheetClose; onSheetClose = null; if (f) f();
+}
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 const sheetOpen = () => !$('sheet').hidden;
 
@@ -1001,13 +1006,14 @@ async function enterHome(id) {
     b.append(el('p', null, h.reading ? `Дастарқанда бетбелгі салынған кітап бар: «${h.reading.title}».` : 'Оқылған әр ертегі сөреге кітап болып қосылады.'));
     const two = el('div', 'two');
     if (h.reading) two.append(el('button', 'btn-main', 'Оқуды жалғастыру', { on: () => { const r = h.reading; exitHome(); openStory(r.id); } }));
-    two.append(el('button', 'btn-line', h.parts.includes('sandyq') ? 'Сандық: жетістіктер' : 'Жетістіктерім', { on: openChest }));
+    two.append(el('button', 'btn-line', 'Кітап сөресі', { id: 'shelfBtn', on: () => { if (view) view.lookAtThing('books'); showBooks(h); } }));
+    two.append(el('button', 'btn-line', 'Жетістіктер сандығы', { id: 'achBtn', on: () => openAchievements(h) }));
     if (V.me.parts.includes('tuyrlyq')) two.append(el('button', 'btn-line', 'Досымды шақыру', { on: openInvite }));
     b.append(two);
   } else {
     b.append(el('p', null, 'Сен қонақсың! Үй иесіне жылы сөз қалдыр.'));
     const two = el('div', 'two');
-    two.append(el('button', 'btn-line', 'Кітап сөресі', { on: () => showBooks(h) }), el('button', 'btn-main', 'Сөйлесу', { on: () => openChat(h.id, h.nickname) }));
+    two.append(el('button', 'btn-line', 'Кітап сөресі', { on: () => showBooks(h) }), el('button', 'btn-line', 'Жетістіктер', { on: () => openAchievements(h) }), el('button', 'btn-main', 'Сөйлесу', { on: () => openChat(h.id, h.nickname) }));
     b.append(two);
   }
   view.enterHome({ ...h, myLook: V.me.avatar, guests: h.me ? h.guests : ['Сен', ...h.guests.filter((g) => g !== V.me.nickname)] });
@@ -1057,29 +1063,79 @@ function exitHome() { insideHome = null; $('homeTop').hidden = true; $('homeBott
 $('hExit').onclick = () => { if (inLibrary) leaveLibrary(); else exitHome(); guideDefault(); };
 function showBooks(h) {
   openSheet(h.me ? 'Менің кітап сөрем' : `${short(h.nickname)} оқыған ертегілер`, (box) => {
-    box.append(el('p', 'note', h.books.length ? 'Әр оқылған ертегі сөреге бір кітап болып қосылады.' : 'Сөре әлі бос. Ертегі оқысаң, кітап қосылады!'));
-    const ul = el('ul', 'list');
-    h.books.forEach((bk) => { const li = el('li'); li.append(el('b', null, bk.title), el('span', null, `${bk.points} ою`)); ul.append(li); });
+    box.append(el('p', 'note', h.books.length ? 'Әр оқылған ертегі сөреде кітап болып тұр. Кітапты бассаң, ашылады.' : 'Сөре әлі бос. Ертегі оқысаң, кітап қосылады!'));
+    const ul = el('div', 'shelf-list');
+    [...h.books].reverse().forEach((bk) => {
+      const b = el('button', 'shelf-book', null, { on: () => openBook(h, bk.id) });
+      b.append(el('b', null, bk.title), el('span', null, `${bk.points} ою${bk.points >= 100 ? ' ★' : ''}`));
+      ul.append(b);
+    });
     box.append(ul);
     if (!h.me) box.append(el('button', 'btn-main', 'Сөйлесу', { on: () => openChat(h.id, h.nickname) }));
   });
+  onSheetClose = () => { if (view && insideHome) view.pullBook(null); };
 }
-function openChest() {
-  openSheet('Сандық: жетістіктерім', (box) => {
-    const rows = el('div', 'rows');
-    const add = (a, c) => { const r = el('div'); r.append(el('span', null, a), el('span', null, c)); rows.append(r); };
-    add('Жиналған ою (барлығы)', `${V.me.earned}`); add('Қолдағы ою', `${V.me.balance}`); add('Оқылған ертегі', `${doneCount()}`);
-    add('Құрмет төбесіндегі орын', ME.stats.rank ? `${ME.stats.rank}` : '—');
-    add('Үй бөліктері', `${V.me.parts.length} / 10`); add('Ашық ойындар', `${V.games.filter(gameOpen).length} / ${V.games.length}`);
-    box.append(rows, el('h3', null, 'Әр ертегінің ең жақсы нәтижесі'), doneList());
-    const acc = el('div', 'account');
-    acc.append(el('h3', null, `Тіркелгім: ${V.me.nickname}`));
+function openBook(h, id) {
+  const bk = h.books.find((x) => x.id === id); const st = STORIES.find((x) => x.id === id);
+  if (!bk) return;
+  openSheet(bk.title, (box) => {
+    const card = el('div', 'book-card');
+    if (st && st.cover) card.append(el('img', null, null, { src: st.cover, alt: '', width: '160', height: '100' }));
+    const info = el('div');
+    info.append(el('p', 'big', `${bk.points} / 100 ою${bk.points >= 100 ? ' ★' : ''}`));
+    if (st) info.append(el('p', 'note', `${st.age} · ${st.minutes} мин`));
+    info.append(el('p', 'note', h.me ? (bk.points >= 100 ? 'Мінсіз нәтиже! Жарайсың.' : 'Қайта оқып, тестті жақсартсаң, айырмасы оюға қосылады.') : `${short(h.nickname)} осы ертегіні оқыған. Сен де оқып көр!`));
+    card.append(info); box.append(card);
+    const mine = P[id] && P[id].completed;
     const two = el('div', 'two');
-    two.append(el('button', 'btn-line', 'Шығу', { on: async () => { try { await api('/api/auth/logout', { json: {} }); } catch { /* */ } location.href = '/#/welcome'; } }));
-    two.append(el('a', 'btn-line', 'Тіркелгіні басқару', { href: '/#/my' }));
-    acc.append(two); box.append(acc);
+    two.append(el('button', 'btn-main', h.me || mine ? 'Қайта оқу' : 'Мен де оқиын', { id: 'bookRead', on: () => { onSheetClose = null; closeSheet(); exitHome(); openStory(id); } }));
+    two.append(el('button', 'btn-line', '← Сөре', { on: () => showBooks(h) }));
+    box.append(two);
   });
+  onSheetClose = () => { if (view && insideHome) view.pullBook(null); };
 }
+function achGrid(list) {
+  const grid = el('div', 'ach-grid');
+  for (const a of list) {
+    const c = el('div', a.got ? 'ach got' : 'ach');
+    c.append(el('span', 'ach-icon', a.icon, { 'aria-hidden': 'true' }), el('b', null, a.title), el('small', null, a.desc));
+    if (!a.got && a.need > 1) { const bar = el('div', 'bar'); const f = el('i'); f.style.width = `${Math.round((a.have / a.need) * 100)}%`; bar.append(f); c.append(bar, el('small', 'ach-n', `${a.have} / ${a.need}`)); }
+    c.setAttribute('aria-label', `${a.title}: ${a.got ? 'алынды' : 'әлі жабық'}`);
+    grid.append(c);
+  }
+  return grid;
+}
+// Жетістіктер сандығы: үйдің ішінде қақпағы ашылып, медальдар шығады, сосын тізім ашылады
+async function openAchievements(h) {
+  if (!h) { try { h = await api(`/api/village/homes/${V.me.id}`); } catch (e) { toast(e.message); return; } }
+  const list = h.achievements || [], got = list.filter((a) => a.got).length;
+  const show = () => {
+    openSheet(h.me ? 'Жетістіктер сандығы' : `${short(h.nickname)}: жетістіктер сандығы`, (box) => {
+      box.append(el('p', 'note', got ? `Сандықта ${got} жетістік бар (барлығы ${list.length}). Сұр түстілері әлі жабық: оларды да ашып көр!` : 'Сандық әлі бос. Ертегі оқысаң, алғашқы жетістік осында түседі!'));
+      box.append(achGrid([...list.filter((a) => a.got), ...list.filter((a) => !a.got)]));
+      if (h.me) {
+        const rows = el('div', 'rows');
+        const add = (a, c) => { const r = el('div'); r.append(el('span', null, a), el('span', null, c)); rows.append(r); };
+        add('Жиналған ою (барлығы)', `${V.me.earned}`); add('Қолдағы ою', `${V.me.balance}`); add('Оқылған ертегі', `${doneCount()}`);
+        add('Құрмет төбесіндегі орын', ME.stats.rank ? `${ME.stats.rank}` : '—');
+        add('Үй бөліктері', `${V.me.parts.length} / 10`); add('Ашық ойындар', `${V.games.filter(gameOpen).length} / ${V.games.length}`);
+        box.append(el('h3', null, 'Менің есебім'), rows, el('h3', null, 'Әр ертегінің ең жақсы нәтижесі'), doneList());
+        const acc = el('div', 'account');
+        acc.append(el('h3', null, `Тіркелгім: ${V.me.nickname}`));
+        const two = el('div', 'two');
+        two.append(el('button', 'btn-line', 'Шығу', { on: async () => { try { await api('/api/auth/logout', { json: {} }); } catch { /* */ } location.href = '/#/welcome'; } }));
+        two.append(el('a', 'btn-line', 'Тіркелгіні басқару', { href: '/#/my' }));
+        acc.append(two); box.append(acc);
+      }
+    });
+      onSheetClose = () => { if (view && insideHome) view.closeChest(); };
+  };
+  if (view && insideHome && insideHome.id === h.id) {
+    const n = view.openChest();
+    setTimeout(show, reduce ? 0 : 900 + Math.min(n, 9) * 120);
+  } else show();
+}
+function openChest() { openAchievements(insideHome && insideHome.me ? insideHome : null); }
 
 // ------------------------------------------------------------ Ауыл
 const VILLAGES = ['Жайлау ауылы', 'Көл жағасы', 'Тау етегі'];
@@ -1122,7 +1178,7 @@ function goLibrary() { closeCard(); if (view) view.focusPlace('library'); setTim
 function goHome() { const h = myHome(); if (view) view.focusHome(h.id); openCard(h); }
 $('dLib').onclick = goLibrary;
 // Тесттер мұқабаның экрандағы орнын осы арқылы табады
-window.__ertegiLib = { point: (id) => (view && inLibrary ? view.coverPoint(id) : null), card: (id) => { const h = V.homes.find((x) => x.id === id); if (h) openCard(h); return Boolean(h); } };
+window.__ertegiLib = { room: (kind, id) => (view && insideHome ? view.roomPoint(kind, id) : null), point: (id) => (view && inLibrary ? view.coverPoint(id) : null), card: (id) => { const h = V.homes.find((x) => x.id === id); if (h) openCard(h); return Boolean(h); } };
 $('overview').onclick = () => { closeCard(); hideHonorBar(); if (view) view.overview(); };
 $('dHome').onclick = goHome;
 $('dGames').onclick = () => { closeCard(); if (view) view.focusPlace('games'); setTimeout(openGames, view && !reduce ? 900 : 0); };
@@ -1154,7 +1210,7 @@ function onPlace(name) {
 }
 function onShelf() {
   if (inLibrary) { const g = document.querySelector('#homeBottomIn .covers'); if (g) g.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
-  else if (insideHome) { if (insideHome.me) openChest(); else showBooks(insideHome); }
+  else if (insideHome) showBooks(insideHome);
 }
 
 async function loadVillage() {
@@ -1202,7 +1258,7 @@ function hasWebGL() {
         await Promise.race([fig.loadKidModel(), new Promise((r) => setTimeout(r, 6000))]);
         watchFps(fig);
         view = mod.view;
-        await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf, onPlace, onCover, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
+        await Promise.race([mod.start({ onHome: openCard, onEmpty: closeCard, onShelf, onBook: (id) => insideHome && openBook(insideHome, id), onChest: () => insideHome && openAchievements(insideHome), onPlace, onCover, onTouch: () => {} }), new Promise((r) => setTimeout(r, 4000))]);
       } catch (e) { console.warn('3D ашылмады', e); view = null; }
     }
     if (!view) {

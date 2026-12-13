@@ -151,9 +151,10 @@
       <section class="preview-card">
         <h2 class="section-title">Сайтты бала ретінде көру</h2>
         <p class="muted small">Тексеру тіркелгісі ашылады: оны балалар көрмейді, ол рейтингке де, статистикаға да кірмейді, балаларға хабар жібермейді. Ойын шегі жоқ.</p>
+        <p class="muted small">Ауылда үш <b>демо-дос</b> тұрады (Айгөлек, Ерлан, Дана). Оларды тек сіз көресіз. Олар сізге жазады, ойынға шақырады, сіздің сөзіңізге жауап береді, шақыруыңызға қонаққа келеді, ойын кезегін ойнайды. Батырманы қайта басқанда таныстыру басынан басталады.</p>
         <div class="row">
-          <button class="btn" id="pvFull">Бәрі ашық: толық үй, 11 ойын</button>
-          <button class="btn btn-ghost" id="pvEmpty">Басынан: бос үй, 3000 ою</button>
+          <button class="btn" id="pvFull">Бәрі ашық: толық үй, 11 ойын, 12 кітап</button>
+          <button class="btn btn-ghost" id="pvEmpty">Басынан: бос үй, 3000 ою, сөре бос</button>
         </div>
         <p class="notice error" id="pvMsg" hidden></p>
       </section>

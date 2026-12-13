@@ -456,3 +456,26 @@ body.no3d .view-row, body.quizing .view-row { display: none; }
 .dock button.dot::after { content: ''; position: absolute; top: 6px; right: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
 .chat-log { max-height: 30vh; }
 .phr-pad { max-height: 36vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+
+/* Кітап сөресі және жетістіктер сандығы */
+.shelf-list { display: grid; gap: 8px; margin: 8px 0 12px; }
+.shelf-book { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; background: #fff; border: 1px solid var(--line); border-left: 8px solid var(--red); border-radius: 12px; padding: 8px 12px; text-align: left; font-weight: 700; color: var(--ink); }
+.shelf-book:nth-child(3n+2) { border-left-color: #2F6DB0; }
+.shelf-book:nth-child(3n) { border-left-color: var(--green); }
+.shelf-book span { color: var(--soft); white-space: nowrap; }
+.book-card { display: flex; gap: 12px; align-items: center; margin: 6px 0 12px; }
+.book-card img { width: 120px; height: auto; border-radius: 10px; box-shadow: 0 4px 12px rgba(30,37,71,.2); flex: none; }
+.book-card .big { font-size: 22px; font-weight: 900; margin: 0 0 4px; }
+.book-card .note { margin: 2px 0; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 8px 0 14px; }
+.ach { display: grid; justify-items: center; text-align: center; gap: 3px; background: #F1EEE8; border: 2px dashed #CFC6B5; border-radius: 16px; padding: 10px 8px; color: #7A7F99; }
+.ach .ach-icon { font-size: 30px; filter: grayscale(1); opacity: .45; }
+.ach b { font-size: 14px; }
+.ach small { font-size: 12px; line-height: 1.25; }
+.ach.got { background: #FFF6DE; border: 2px solid var(--gold); color: var(--ink); box-shadow: 0 3px 10px rgba(233,169,59,.25); }
+.ach.got .ach-icon { filter: none; opacity: 1; }
+.ach .bar { width: 100%; height: 6px; background: #E0D9CB; border-radius: 4px; overflow: hidden; }
+.ach .bar i { display: block; height: 100%; background: var(--green); }
+.ach .ach-n { font-weight: 800; }
+@media (prefers-reduced-motion: no-preference) { .ach.got { animation: achIn .4s ease-out both; } }
+@keyframes achIn { from { transform: translateY(8px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
